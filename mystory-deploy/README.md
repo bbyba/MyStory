@@ -1,0 +1,80 @@
+# My Story — deploy with the KU FactChat AI
+
+This folder is the whole app. It runs on Vercel (free plan):
+
+```
+index.html            the app (same screens as the prototype)
+pdf.min.js            PDF reader (runs in the browser)
+pdf.worker.min.js
+api/ai.js             server: the 7 AI tasks → FactChat gateway   (your API key is used only here)
+api/health.js         server: "is AI connected?" + list your models
+api/_lib.js           gateway call + shared rules for the AI
+api/_tasks.js         the 7 prompts and the checks on each answer
+vercel.json           gives the AI calls up to 60 seconds
+```
+
+When the page finds `api/health`, it switches from the demo AI to the real AI by itself.
+Opened anywhere else (for example the Claude preview link), it keeps using the demo AI.
+
+---
+
+## 1. Get the API key (llm.korea.ac.kr)
+
+1. Log in → open **API Gateway** → **+ Create API Key**.
+2. Copy the key right away. It is shown only once. Do not paste it into chat, slides or GitHub.
+3. Copy the **Gateway URL (Base URL)** shown on the same page.
+4. Note 1–2 model IDs from the model dropdown, for example a good model for writing and a cheaper one.
+
+## 2. Put the folder on GitHub (private repo)
+
+Web only, no git needed: github.com → **New repository** → Private → **uploading an existing file** →
+drag in everything in this folder (keep the `api` folder) → **Commit**.
+
+## 3. Deploy on Vercel
+
+1. vercel.com → log in with GitHub → **Add New… → Project** → pick the repo → **Deploy**.
+   (Framework preset: **Other**. No build command.)
+2. Project → **Settings → Environment Variables**, add:
+
+| Name | Value |
+|---|---|
+| `FACTCHAT_API_KEY` | the key from step 1 |
+| `FACTCHAT_BASE_URL` | the Gateway URL from step 1 (no trailing `/`) |
+| `FACTCHAT_MODEL` | main model ID (STAR card, matching, ranking, paper analysis) |
+| `FACTCHAT_MODEL_FAST` | optional, cheaper model ID (questions, competencies, summary) |
+| `ACCESS_CODE` | optional but recommended, e.g. `MYSTORY2026` — testers type it once |
+
+3. **Deployments → ⋯ → Redeploy** so the new settings are used.
+
+## 4. Check it works
+
+- `https://<your-app>.vercel.app/api/health` → should show `"configured":true`
+- `https://<your-app>.vercel.app/api/health?models=1&code=<ACCESS_CODE>` → lists the model IDs your key can call.
+  If your `FACTCHAT_MODEL` is not in the list, change it and redeploy.
+- Open the app, run one full session yourself.
+- Vercel → project → **Logs**: every AI call prints its `credits`. Add them up for one session
+  (about 13 calls) and multiply by the number of testers to check it fits your 5,000 monthly credits.
+
+| Error shown in the app | Meaning → fix |
+|---|---|
+| AI 게이트웨이 오류 401 | wrong / missing key → step 3 |
+| AI 게이트웨이 오류 403 | gateway not enabled for your account → ask FactChat support |
+| AI 게이트웨이 오류 404 | wrong model ID or Base URL → step 4 |
+| AI 게이트웨이 오류 402 / 429 | credits used up / too many calls → wait or lower usage |
+| AI 응답 시간이 초과됐어요 | model too slow → try a faster model |
+
+## 5. Share with testers
+
+- Send `https://<your-app>.vercel.app` and the access code.
+- Test buttons (⚡ 예시로 채우기, ⚡ 테스트) are hidden on the real link. For yourself, open the link with `#test` at the end.
+- Answers are saved in each tester's own browser only. Ask testers not to use incognito/private windows.
+- To set the feedback form: in `index.html`, fill `FEEDBACK_URL: ""` with your Google Form link and upload again.
+
+## What the server checks (so the AI cannot make things up)
+
+- Competency quotes must exist word-for-word in the job posting, otherwise they are marked "확인 필요".
+- Paper results must be copied exactly from the PDF text, otherwise they are dropped.
+- STAR sentences with numbers the user never said are removed (and a 보완 항목 explains it).
+- Paper/team results are always labeled 논문 근거 · 연구팀 결과 and never counted as strong personal evidence.
+- Sentences from interview answers start as 확인 필요 until the user confirms them.
+- The interview stops after 7 questions to keep credit use predictable.

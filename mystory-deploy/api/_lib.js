@@ -1,0 +1,91 @@
+/* Shared code for the My Story AI server (Vercel serverless functions).
+   Files starting with "_" are not turned into endpoints by Vercel.
+
+   Settings (Vercel → Project → Settings → Environment Variables):
+     FACTCHAT_API_KEY   required. Your FactChat (llm.korea.ac.kr) API key. Never put it in index.html.
+     FACTCHAT_BASE_URL  the Gateway URL shown on the API key page
+                        (default: https://factchat-cloud.mindlogic.ai/v1/gateway)
+     FACTCHAT_MODEL     model id for the main tasks (STAR card, matching, ranking)
+     FACTCHAT_MODEL_FAST optional cheaper model id for simple tasks (questions, competencies, summary)
+     ACCESS_CODE        optional. If set, testers must enter this code once before using the AI.
+*/
+
+const BASE = (process.env.FACTCHAT_BASE_URL || "https://factchat-cloud.mindlogic.ai/v1/gateway").replace(/\/+$/, "");
+const KEY = process.env.FACTCHAT_API_KEY || "";
+const MODEL = process.env.FACTCHAT_MODEL || "claude-sonnet-5";
+const MODEL_FAST = process.env.FACTCHAT_MODEL_FAST || MODEL;
+const ACCESS_CODE = process.env.ACCESS_CODE || "";
+
+/* ---------- gateway call ---------- */
+async function chat({system, user, fast = false, maxTokens = 1500, temperature = 0.3}) {
+  if (!KEY) throw new Error("FACTCHAT_API_KEY is not set on the server");
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 55000);
+  let r;
+  try {
+    r = await fetch(BASE + "/chat/completions", {
+      method: "POST",
+      signal: ctrl.signal,
+      headers: {"Content-Type": "application/json", "Authorization": "Bearer " + KEY},
+      body: JSON.stringify({
+        model: fast ? MODEL_FAST : MODEL,
+        messages: [{role: "system", content: system}, {role: "user", content: user}],
+        max_tokens: maxTokens,
+        temperature
+      })
+    });
+  } catch (e) {
+    throw new Error(e.name === "AbortError" ? "AI 응답 시간이 초과됐어요" : "AI 게이트웨이에 연결하지 못했어요");
+  } finally { clearTimeout(timer); }
+  const raw = await r.text();
+  if (!r.ok) {
+    const hint = r.status === 401 ? " (API 키 확인)" : r.status === 403 ? " (게이트웨이 사용 권한 확인)" : r.status === 404 ? " (모델 ID 또는 Base URL 확인)" : r.status === 429 ? " (호출 한도 초과)" : r.status === 402 ? " (크레딧 부족)" : "";
+    throw new Error(`AI 게이트웨이 오류 ${r.status}${hint}`);
+  }
+  let j; try { j = JSON.parse(raw); } catch (e) { throw new Error("AI 게이트웨이 응답을 읽지 못했어요"); }
+  const content = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
+  const text = Array.isArray(content) ? content.map(c => c.text || "").join("") : String(content || "");
+  return {text, credits: j.credits};
+}
+
+function parseJSON(text) {
+  const t = String(text || "").replace(/```json|```/g, "");
+  const a = t.indexOf("{"), b = t.lastIndexOf("}");
+  if (a < 0 || b <= a) throw new Error("no json");
+  return JSON.parse(t.slice(a, b + 1));
+}
+
+/* Ask for JSON; retry once if the model returned something that is not valid JSON. */
+async function askJSON(opts) {
+  let credits = 0, last;
+  for (let i = 0; i < 2; i++) {
+    const res = await chat(i === 0 ? opts : {...opts, user: opts.user + "\n\n[중요] 앞선 응답이 올바른 JSON이 아니었어요. 설명 없이 JSON 객체 하나만 출력하세요."});
+    credits += Number(res.credits) || 0;
+    try { const out = parseJSON(res.text); out._credits = credits; return out; } catch (e) { last = e; }
+  }
+  throw new Error("AI 응답 형식이 올바르지 않아요");
+}
+
+/* ---------- small helpers ---------- */
+const norm = s => String(s || "").replace(/\s+/g, " ").trim();
+const short = (s, n) => { s = norm(s); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
+const arr = (x, n) => (Array.isArray(x) ? x : []).map(v => typeof v === "string" ? norm(v) : v).filter(Boolean).slice(0, n);
+const numbersIn = s => (String(s).match(/\d+(?:[.,]\d+)?/g) || []).map(x => x.replace(",", "."));
+function transcriptText(transcript) {
+  return (transcript || []).map(m => m.role === "ai"
+    ? `AI 질문 [${m.tag || ""}]: ${norm(m.text)}`
+    : `사용자 답변: ${m.unknown ? "(모르겠어요)" : norm(m.text)}`).join("\n");
+}
+function userText(transcript, manual) {
+  return (transcript || []).filter(m => m.role === "me" && !m.unknown).map(m => m.text).join(" ")
+    + " " + (manual ? [manual.topic, manual.role, manual.result].join(" ") : "");
+}
+
+const SYSTEM = `너는 'My Story' 서비스의 AI야. 대학원생과 연구 경험자가 기업 R&D 직무에 지원할 때, 연구 경험에서 '본인이 직접 한 일'을 찾아 자기소개서 소재로 정리하도록 돕는다.
+반드시 지킬 규칙:
+1. 연구팀·논문 전체의 성과를 지원자 개인의 성과로 표현하지 않는다.
+2. 사용자가 말하지 않은 수치, 성과, 사업적 효과를 절대 만들어내지 않는다. 모르면 비워 두고 '확인 필요'로 남긴다.
+3. 출력은 한국어로 쓴다. 기술 용어, 모델명, 논문 제목은 원문을 유지해도 된다.
+4. 요청한 JSON 객체 하나만 출력한다. 마크다운, 코드블록, 설명 문장은 쓰지 않는다.`;
+
+module.exports = {BASE, KEY, MODEL, MODEL_FAST, ACCESS_CODE, chat, askJSON, norm, short, arr, numbersIn, transcriptText, userText, SYSTEM};
