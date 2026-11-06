@@ -85,7 +85,7 @@ textarea.inp{min-height:110px;resize:vertical}
 .small{font-size:13px}
 .comp{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
 .comp:last-child{border-bottom:0}
-.comp .nm{font-weight:700;min-width:120px}
+.comp .nm{font-weight:700;min-width:120px;max-width:260px;overflow-wrap:anywhere}
 .comp .q{flex:1;color:var(--muted);font-size:14px}
 .comp.off{opacity:.45}
 .comp.off .nm{text-decoration:line-through}
@@ -119,10 +119,11 @@ textarea.inp{min-height:110px;resize:vertical}
 .crit{display:grid;grid-template-columns:110px 80px 1fr;gap:6px 10px;font-size:14px;margin-top:10px}
 .lv{font-size:12px;font-weight:700}
 .lv.hi{color:var(--teal)}.lv.mid{color:var(--blue-t)}.lv.lo{color:var(--amber-t)}
-.map{display:grid;grid-template-columns:150px 1fr 1fr 150px;gap:12px;align-items:start;padding:14px 0;border-bottom:1px solid var(--line)}
+.map{display:grid;grid-template-columns:minmax(150px,200px) 1fr 1fr 150px;gap:12px;align-items:start;padding:14px 0;border-bottom:1px solid var(--line)}
 .map:last-child{border-bottom:0}
+.map b{overflow-wrap:anywhere}
 .map .h{font-size:12px;color:var(--muted)}
-.report{background:var(--white);border:1px solid var(--line);border-radius:var(--r);padding:28px 32px}
+.report{background:var(--white);border:1px solid var(--line);border-radius:var(--r);padding:30px 36px}
 .report h3{font-size:17px;margin:22px 0 8px;color:var(--teal)}
 .report .meta{font-size:13px;color:var(--muted)}
 .report p{margin:6px 0}
@@ -142,6 +143,27 @@ h2.sec{font-size:19px;margin:0 0 14px}
 .icon-btn:hover{color:var(--red);border-color:#EBC3BA;background:var(--red-bg)}
 .ok-note{color:var(--teal)}
 .warn-note{color:var(--amber-t);background:var(--amber);border-radius:8px;padding:6px 10px}
+.fgroup{display:grid;grid-template-columns:110px 1fr;gap:4px 14px;padding:8px 0;border-bottom:1px solid var(--line)}
+.fgroup:last-of-type{border-bottom:0}
+.ftype{font-weight:700;font-size:14px;color:var(--teal);padding-top:8px}
+.lgroup{padding:6px 0;border-bottom:1px solid var(--line)}
+.lgroup:last-child{border-bottom:0}
+.lcard{font-size:12.5px;font-weight:700;color:var(--teal);margin-bottom:4px}
+.lopt{padding:5px 0;font-size:14px}
+.lnew{margin:6px 0 0 26px}
+.r-cover{border-bottom:3px solid var(--teal);padding-bottom:14px;margin-bottom:18px}.r-kicker{font-size:12px;color:var(--muted);letter-spacing:.04em}.r-title{font-size:23px;margin:4px 0 10px}
+.r-meta{display:grid;grid-template-columns:110px 1fr;gap:2px 12px;font-size:14px;margin:0}.r-meta dt{color:var(--muted)}.r-meta dd{margin:0;overflow-wrap:anywhere}
+.r-sec,.r-story{margin:22px 0}.r-sec h3{font-size:17px;margin:0 0 6px}.r-lead{margin:0 0 10px;color:var(--teal);font-weight:700}
+.r-table{width:100%;border-collapse:collapse;font-size:13.5px}.r-table td:first-child{min-width:120px}.r-table th{text-align:left;background:var(--mint);padding:8px 10px;font-weight:700}.r-table td{border-bottom:1px solid var(--line);padding:8px 10px;vertical-align:top}.r-miss td{background:#FFFBF3}
+.r-story{border-top:1px solid var(--line);padding-top:18px}.r-num{font-size:12px;font-weight:700;color:var(--teal)}.r-story h3{font-size:19px;margin:2px 0 4px}.r-hook{margin:0 0 8px;font-style:italic;color:#3A4644}.r-chips{display:flex;flex-wrap:wrap;gap:5px}
+.r-story h4{font-size:14.5px;color:var(--teal);margin:18px 0 6px}.r-draft{background:var(--cream);border-left:3px solid var(--teal);padding:14px 18px;border-radius:8px;white-space:pre-wrap;line-height:1.8}
+.r-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.r-star{display:grid;grid-template-columns:56px 1fr;gap:6px 12px;font-size:14px}.r-k{font-weight:700;color:var(--teal)}.r-star ul,.r-links,.r-src,.r-gaps{margin:0;padding-left:18px}.r-star li,.r-links li{margin-bottom:4px}.r-q{padding-left:20px;margin:0}.r-q li{margin-bottom:6px}
+.r-sub{font-size:13px;color:var(--muted)}.r-muted{color:#8A9693;font-size:13px}.r-warn{font-size:13px;color:var(--amber-t);background:var(--amber);border-radius:8px;padding:6px 12px;margin:8px 0 0}
+.r-src,.r-gaps{font-size:13.5px}.r-foot{border-top:1px solid var(--line);margin-top:26px;padding-top:12px;font-size:12.5px;color:var(--muted)}.r-foot p{margin:6px 0 0}
+@media print{.side,.top,.nav,.tbtn,.card.soft,.r-actions,.content>h1,.content>.lead{display:none!important}.app{display:block}.content{padding:0}.report{border:0;padding:0}.r-story{break-before:page}}
+.xlist{margin:2px 0 0;padding-left:18px}
+.xlist li{margin:2px 0}
 .hint{font-size:13px;color:var(--muted);margin:4px 2px 0}
 .taskrow{display:flex;align-items:center;gap:20px;background:var(--white);border:1px solid var(--line);border-radius:14px;padding:20px 28px;margin-bottom:12px}
 .taskrow .tx b{font-size:18px}
@@ -383,7 +405,15 @@ const MockAI = {
     const notes = [];
     if (!findings.length) notes.push("자료에서 수치로 된 결과를 찾지 못했어요. 결과는 인터뷰에서 확인할게요.");
     notes.push("자료에 있는 결과는 연구팀의 결과예요. 본인의 역할과 기여는 인터뷰에서 따로 확인합니다.");
-    return {topic: short(topic, 120), findings, notes};
+    const sents = (pages || []).flatMap(p => splitSentences(p.text).map(t => ({t, n:p.n})));
+    const abs = sents.find(x => /^abstract/i.test(x.t)) || sents[1] || sents[0];
+    const experiments = sents.filter(x => /(compare|evaluat|ablation|benchmark|비교|실험)/i.test(x.t) && x.t.length < 200).slice(0, 3).map(x => short(x.t.replace(/^\d[\d.]*\s*[A-Za-z ]*\.\s*/, ""), 90));
+    const cs = sents.find(x => /(author contributions?|contributions?:|저자 기여)/i.test(x.t));
+    const overview = {problem: abs ? short(abs.t.replace(/^abstract\.?\s*/i, ""), 220) : "", method: "", experiments};
+    const FT = [["hardware", /(gpu|a100|v100|h100|tpu|cluster|hours of training)/i], ["training", /(learning rate|batch size|epochs?|optimizer|warmup|seed)/i], ["metric", /(f1|bleu|chrf|comet|accuracy|metric)/i], ["experiment", /(we compare|ablation|comparison of|we evaluate)/i], ["model", /(cnn|resnet|bert|llama|model with|parameters)/i], ["data", /(dataset|images|sentences|corpus|samples|데이터셋)/i]];
+    const facts = [];
+    for (const x of sents) { if (facts.length >= 8) break; if (/(prior studies|previous work|related work)/i.test(x.t)) continue; const hit = FT.find(([, re]) => re.test(x.t)); if (hit && x.t.length < 260 && !findings.some(f => f.excerpt === x.t)) facts.push({id:"F" + (facts.length + 1), type:hit[0], text:short(x.t, 110), page:x.n, excerpt:x.t}); }
+    return {topic: short(topic, 120), findings, notes, overview, facts, contribution: cs ? {text: short(cs.t, 400), page: cs.n} : null};
   },
 
   /* nextQuestion
@@ -428,7 +458,7 @@ const MockAI = {
      input : {topic, sourceName, sourceKind, findings, transcript}
      output: {title, S:[sent], T:[sent], A:[sent], R:[sent], gaps:[s]}
      sent  = {text, label:"source"|"unverified", ref:{type:"source", page, excerpt} | {type:"answer", tag}} */
-  buildStarCard({topic, sourceName, sourceKind, findings, transcript, manual}){
+  buildStarCard({topic, sourceName, sourceKind, findings, transcript, manual, facts}){
     const ans = keyed(transcript);
     const sents = (keys, max) => keys.flatMap(k => (ans[k] || []).flatMap(a => a.unknown ? [] : splitSentences(a.text).map(t => ({text:t, label:"unverified", ref:{type:"answer", tag:a.tag}})))).slice(0, max);
     const S = [];
@@ -444,7 +474,12 @@ const MockAI = {
     if (!A.length) gaps.push("본인의 구체적인 행동이 아직 없어요");
     if ((ans.result || []).some(a => a.unknown) || !sents(["result", "result_f"], 1).length) gaps.push("본인 작업으로 인한 결과(수치·변화)가 확인되지 않았어요");
     if ((ans.decision || []).some(a => a.unknown)) gaps.push("방법을 선택한 판단 기준");
-    return {title: short(topic, 40), S, T, A, R, gaps};
+    // attach paper details to action sentences that mention the same kind of work
+    const TOPIC = {metric:/(평가|지표|f1|metric|evaluat)/i, data:/(데이터|분할|split|data)/i, training:/(학습|시드|seed|train)/i, hardware:/(gpu|학습|train)/i, model:/(모델|model)/i};
+    for (const a of A.concat(T)) { const used = (facts || []).filter(f => !f.excluded && TOPIC[f.type] && TOPIC[f.type].test(a.text)).slice(0, 2); if (used.length) a.ref.paper = used.map(f => ({id:f.id, page:f.page, text:f.text, excerpt:f.excerpt})); }
+    const covered = new Set(A.concat(T).flatMap(a => (a.ref.paper || []).map(f => f.id)));
+    for (const f of (facts || []).filter(f => !f.excluded && f.type === "experiment" && !covered.has(f.id)).slice(0, 2)) gaps.push("논문의 실험에서 본인 역할 확인 필요: " + f.text);
+    return {title: short(topic, 120), S, T, A, R, gaps};
   },
 
   /* mapCompetencies
@@ -501,6 +536,29 @@ const MockAI = {
     return {ranking};
   }
 };
+MockAI.draftStory = ({jobTitle, card, links}) => {
+  const by = p => (card.sentences || []).filter(x => x.part === p);
+  const pick = (p, n) => by(p).filter(x => x.label === "user").concat(by(p).filter(x => x.label !== "user")).slice(0, n);
+  const S0 = by("S")[0], T0 = pick("T", 1)[0], A = pick("A", 4).filter(x => !/아닙니다|않았습니다/.test(x.text)).slice(0, 3), Rp = by("R").filter(x => !x.team && x.label === "user"), Rt = by("R").filter(x => x.team)[0];
+  const comps = [...new Set((links || []).map(l => l.comp))].slice(0, 2);
+  const parts = [];
+  if (S0 || card.title) parts.push(`'${card.title}' 연구에 참여했습니다.`);
+  if (T0) parts.push(T0.text);
+  A.forEach(a => parts.push(a.text));
+  if (Rp.length) parts.push(Rp[0].text);
+  else if (Rt) parts.push(/[가-힣]/.test(Rt.text) ? `연구팀은 ${Rt.text.replace(/[.。]$/, "")}라는 결과를 얻었고, 저는 그 과정에서 위의 역할을 맡았습니다.` : "연구팀은 논문에 보고된 성능 개선을 얻었고, 저는 그 과정에서 평가 설계와 검증을 맡았습니다.");
+  if (comps.length) parts.push(`이 경험을 통해 ${comps.join("과 ")} 역량을 ${jobTitle || "지원 직무"}에서 발휘할 수 있다고 생각합니다.`);
+  return {
+    hook: T0 ? T0.text : (card.title || ""),
+    paragraph: parts.join(" "),
+    questions: [
+      {q:"이 연구에서 본인이 직접 결정한 것과 팀이 함께 결정한 것을 구분해서 설명해 주세요.", tip:"내가 한 일과 팀 결과를 나눠, 행동 문장의 근거를 들어 답변하세요."},
+      {q:`${comps[0] || "실험 설계"}와 관련해 가장 어려웠던 판단은 무엇이었나요?`, tip:"판단 기준과 다른 선택지를 함께 설명하면 차별성이 드러나요."},
+      {q:"다시 한다면 무엇을 다르게 하시겠어요?", tip:"한계와 개선 방향을 구체적인 조건으로 말해 보세요."}
+    ],
+    dropped: 0
+  };
+};
 function keyed(transcript){
   const ans = {};
   let lastQ = null;
@@ -533,7 +591,7 @@ const DEMO_PAPER = {
   pages: [
     {n:1, text:"Comparative Evaluation of Surface Defect Classification Models under Controlled Conditions\nAbstract. We compare convolutional and transformer-based models for surface defect image classification on an industrial inspection dataset. All models are trained and evaluated with identical data splits and metrics to ensure a fair comparison."},
     {n:2, text:"1 Introduction. Visual inspection is a key step in manufacturing quality control. Prior studies often report results under different preprocessing and data splits, which makes fair comparison difficult."},
-    {n:3, text:"3.1 Experimental Setup. The dataset contains 12,400 images across six defect classes. We use a stratified 70/15/15 split and report macro F1 as the main metric."},
+    {n:3, text:"3.1 Experimental Setup. The dataset contains 12,400 images across six defect classes. We use a stratified 70/15/15 split and report macro F1 as the main metric. All models were trained on 2 NVIDIA A100 GPUs for 50 epochs with batch size 64, repeated with 3 random seeds."},
     {n:4, text:"3.2 Results. Table 2 shows that the proposed method improves macro F1 from 0.84 to 0.88 over the baseline under identical data splits. The largest gain appears on scratch and crack classes, where false negatives are reduced."}
   ]
 };
@@ -768,12 +826,34 @@ const EN = {
   "참여 코드를 입력해 주세요":"Enter your access code","테스트 참여자에게 안내된 코드를 입력하면 AI 기능을 사용할 수 있어요.":"Enter the code you received as a test participant to use the AI features.","@참여 코드":"Access code","코드가 맞지 않아요. 다시 확인해 주세요.":"The code is incorrect. Please check it.","참여 코드가 필요해요":"An access code is needed","서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.":"Couldn't connect to the server. Check your internet connection.","서버에 연결하지 못했어요.":"Couldn't connect to the server.","AI 응답 형식이 올바르지 않아요":"The AI response format was invalid","AI 응답 시간이 초과됐어요":"The AI took too long to respond","AI 게이트웨이에 연결하지 못했어요":"Couldn't connect to the AI gateway",
   /* test tools */
   "테스트 도구":"Test tools","공통 안내 화면을 직접 확인할 수 있어요. 실제 사용자 테스트 전에는 CONFIG.TEST_FILL을 false로 바꿔 주세요.":"Preview the common notice screens here. Before real user tests, set CONFIG.TEST_FILL to false.","다음 AI 응답을 실패시키기":"Make the next AI response fail","→ 응답을 받지 못했어요":"→ No response received","세션 확인 화면 보기":"Show session check screen","→ 세션을 다시 확인해 주세요":"→ Please check your session","자료 접근 불가 화면 보기":"Show material-unavailable screen","→ 자료를 볼 수 없어요":"→ Material unavailable","“변경한 내용을 저장할까요?”는 답변·직접 입력을 작성하다가 다른 메뉴로 이동하면 나타나요.":"“Save your changes?” appears when you leave another menu while typing an answer or manual entry.","다음 AI 응답이 한 번 실패해요.":"The next AI response will fail once.","작업을 연 상태에서 확인할 수 있어요.":"Open a task to check this.","(테스트) 다른 창에서 이 작업이 변경되었어요.":"(Test) This task was changed in another window.","(테스트) 자료가 삭제되었거나 보관 기간이 지났어요.":"(Test) The material was deleted or its retention period ended.","응답 시간 초과 (테스트)":"Response timed out (test)",
+  "연구 개요":"Research overview","AI 요약":"AI summary","문제":"Problem","방법":"Method","실험":"Experiments","연구팀 전체의 내용을 요약한 거예요. 인터뷰에서 이 중 내가 맡은 실험을 물어볼게요.":"This summarizes the whole team's work. The interview will ask which of these experiments you handled.",
+  "논문의 저자 기여 문구":"Author contributions in the paper","논문이 밝힌 역할 분담이에요. 인터뷰에서 내가 실제로 한 일과 맞는지 확인해요.":"This is how the paper describes who did what. The interview checks it against what you actually did.","논문의 실험":"Experiments in the paper",
+  "논문에서 찾은 연구 세부 정보":"Research details found in the paper","연구팀 전체":"Whole team","장비·GPU":"Hardware & GPUs","데이터":"Data","모델":"Model","학습 설정":"Training setup","평가 지표":"Metrics","도구":"Tools",
+  "인터뷰에서 이 중 내가 직접 한 부분을 확인하고, 경험 카드에 구체적인 조건으로 반영해요. 내가 하지 않은 부분은 내 성과로 쓰지 않아요.":"The interview checks which of these you did yourself, and the experience card adds them as concrete conditions. Parts you didn't do are never written as your achievements.",
+  "구체적인 조건은 논문에서, 내가 했다는 사실은 인터뷰 답변에서 가져왔어요. 맞는지 확인해 주세요.":"The concrete conditions come from the paper; the fact that you did it comes from your interview answers. Please check it's right.","원문":"Original",
+  "직접 연결":"Linked by you","연결 수정":"Edit link","연결 해제":"Remove link","연결 저장":"Save link","이 역량을 보여주는 행동을 골라 주세요":"Choose an action that shows this competency","새 문장 직접 쓰기":"Write a new sentence","연결 이유":"Why it matches",
+  "@이 역량을 보여주는 내 행동을 한 문장으로 적어 주세요.":"Write one sentence about what you did that shows this competency.","@예: 공고의 실험 설계 요구와 내가 조건을 고정해 비교한 경험이 맞아요.":"e.g. The posting asks for experiment design, and I compared models with fixed conditions.",
+  "직접 쓴 문장은 경험 카드의 행동에 “사용자 확인”으로 추가돼요.":"A sentence you write is added to the card's actions as “Confirmed by you”.","사용자가 직접 연결했어요.":"You linked this yourself.","연결을 저장했어요.":"Link saved.","새 문장을 입력해 주세요.":"Please write the new sentence.","먼저 경험 카드를 검토 완료해 주세요.":"Please finish reviewing an experience card first.","행동을 하나 고르거나 새 문장을 써 주세요.":"Pick an action or write a new sentence.",
+  "채용공고의 요구와 내가 한 행동을 나란히 확인하고, 맞지 않는 연결은 거절해 주세요. 연결이 없거나 다르면 직접 고를 수도 있어요.":"Compare the posting's requirements with what you did, and reject links that don't fit. If a link is missing or wrong, you can choose one yourself.",
+  "한눈에 보기":"At a glance","연결된 이야기":"Linked story","근거 문장":"Evidence sentence","선택한 이야기":"Selected stories","자기소개서 문단 초안":"Cover-letter paragraph draft","STAR 정리":"STAR summary","면접 대비 예상 질문":"Likely interview questions","보완할 점":"To improve",
+  "보완 필요: 인터뷰나 직접 연결로 채워 주세요":"Needs work: fill it in through the interview or a manual link","초안을 만들지 못했어요.":"Couldn't create a draft.","문단 복사":"Copy paragraph","초안 다시 쓰기":"Rewrite draft","경험 카드에서 수정":"Edit in experience card","PDF로 저장":"Save as PDF",
+  "문단 초안과 예상 질문까지 정리했어요. 수정은 경험 카드에서 하면 연결·추천·초안에도 반영돼요.":"Paragraph drafts and likely questions are ready. Edit in the experience card and matching, recommendations and drafts update too.",
+  "라벨 안내":"Labels","자료에서 확인":"confirmed in the material","본인이 확인한 역할":"role you confirmed","팀의 결과":"the team's result",
+  "문단 초안은 AI가 경험 카드의 문장만으로 쓴 초안이에요. 내 말투로 다듬고, 연구팀 결과를 개인 성과로 표현하지 않았는지 꼭 확인하세요.":"The paragraph is an AI draft written only from your card's sentences. Rewrite it in your own voice, and make sure team results aren't presented as personal achievements.",
+  "문단을 복사했어요.":"Paragraph copied.","이 화면에서는 인쇄를 열 수 없어요. 다운로드한 파일을 열어 PDF로 저장해 주세요.":"Printing isn't available here. Open the downloaded file and save it as PDF.",
   /* competency names & mock tags */
   "실험 설계":"Experiment design","평가·분석":"Evaluation & analysis","구현 역량":"Implementation","데이터 처리":"Data processing","연구 협업":"Research collaboration","문제 정의":"Problem definition","논문·문서화":"Papers & documentation","도메인 지식":"Domain knowledge","직무 핵심":"core job skills"
 };
 const KO_LANG_RULES = [];
 const EN_RULES = [
   [/^(\d+)쪽 읽음$/, (m, n) => `${n} pages read`],
+  [/^연구 경험 보고서 · (.+)$/, (m, a) => `Research experience report · ${a}`],
+  [/^요구 역량 (\d+)개 중 (\d+)개가 선택한 경험과 연결됐어요\.$/, (m, a, b) => `${b} of ${a} required competencies are linked to your selected stories.`],
+  [/^이야기 (\d+)$/, (m, n) => `Story ${n}`],
+  [/^이 이야기에는 아직 확인하지 않은 문장 (\d+)개가 있어요\. 초안에 쓰인 내용이 사실인지 확인한 뒤 사용하세요\.$/, (m, n) => `This story still has ${n} unconfirmed sentence${n === "1" ? "" : "s"}. Check that the draft is accurate before using it.`],
+  [/^근거가 확인되지 않은 수치가 들어간 문장 (\d+)개를 초안에서 뺐어요\.$/, (m, n) => `Removed ${n} sentence${n === "1" ? "" : "s"} with unsupported numbers from the draft.`],
+  [/^확인 필요 문장 (\d+)개$/, (m, n) => `${n} sentence${n === "1" ? "" : "s"} still need checking`],
+  [/^자기소개서 문단 초안을 쓰고 있어요… \((\d+)\/(\d+)\)$/, (m, a, b) => `Writing the cover-letter draft… (${a}/${b})`],
   [/^(\d+)쪽$/, (m, n) => `${n} pages`],
   [/^(\d+)개$/, (m, n) => n],
   [/^(\d+)개에서 사용 중$/, (m, n) => `Used in ${n} card${n === "1" ? "" : "s"}`],
@@ -792,6 +872,8 @@ const EN_RULES = [
   [/^“(.+)” 작업을 삭제했어요\. 이미 내려받은 파일은 기기에서 따로 관리해 주세요\.$/, (m, a) => `Deleted “${a}”. Files you already downloaded stay on your device.`],
   [/^p\.(\d+) · 연구팀 결과$/, (m, n) => `p.${n} · Team result`],
   [/^논문 p\.(\d+)$/, (m, n) => `Paper p.${n}`],
+  [/^논문 p\.([\d, ]+)$/, (m, n) => `Paper p.${n}`],
+  [/^논문의 실험에서 본인 역할 확인 필요: (.+)$/, (m, a) => `Check your role in the paper's experiment: ${a}`],
   [/^등록된 자료: (.+) · 새 자료를 추가하면 새 경험 카드를 만들 수 있어요\.$/, (m, a) => `Added: ${a} · Add new material to make another experience card.`],
   [/^변경된 내용: (.+)$/, (m, a) => `Changed: ${tr(a)}`],
   [/^오류 정보: (.+)$/, (m, a) => `Error: ${tr(a).replace(/\((\d+)자\)/, "($1 chars)")}`],
@@ -1043,15 +1125,38 @@ VIEWS["src-result"] = () => {
     <div class="small muted">연구 주제 · ${esc(src.name)}</div>
     ${src.editTopic ? `<div class="row"><input class="inp" id="topicIn" style="flex:1" value="${esc(a.topic)}"><button class="btn sm p" data-act="saveTopic">저장</button></div>` : `<div class="row" style="justify-content:space-between"><b style="font-size:17px">${esc(a.topic)}</b><button class="btn sm" data-act="editTopic">수정</button></div>`}
   </div>
+  ${overviewHTML(a)}
+  ${factsHTML(a)}
   <div class="card">
     <h2>자료에서 찾은 결과 <span class="tag t-team">연구팀 결과</span></h2>
     ${a.findings.length ? a.findings.map((f, i) => `<div class="comp ${f.excluded ? "off" : ""}"><div class="q" style="color:var(--ink)">${esc(f.text)}</div>
       <div class="row"><span class="tag t-source">p.${f.page}</span><button class="btn sm" data-act="showSrc" data-i="${i}">원문 보기</button><button class="btn sm" data-act="toggleFinding" data-i="${i}">${f.excluded ? "다시 포함" : "제외"}</button></div></div>`).join("") : `<p class="muted small">수치로 된 결과를 찾지 못했어요.</p>`}
     ${a.notes.map(n => `<p class="small muted" style="margin:8px 0 0">· ${esc(n)}</p>`).join("")}
   </div>
+  ${a.contribution ? `<div class="card soft"><h2>논문의 저자 기여 문구 <span class="tag t-source">p.${a.contribution.page}</span></h2>
+    <div class="quote" data-keep>${esc(a.contribution.text)}</div>
+    <p class="small muted" style="margin:0">논문이 밝힌 역할 분담이에요. 인터뷰에서 내가 실제로 한 일과 맞는지 확인해요.</p></div>` : ""}
   <div class="nav"><button class="btn" data-act="go" data-to="src-select">이전</button><button class="btn p" data-act="startInterview" data-id="${src.id}">내 역할 인터뷰 시작</button></div>`;
 };
 
+const FACT_TYPE = {hardware:"장비·GPU", data:"데이터", model:"모델", training:"학습 설정", metric:"평가 지표", experiment:"실험", tool:"도구"};
+function factsHTML(a){
+  const fs = (a && a.facts) || []; if (!fs.length) return "";
+  const order = ["hardware", "data", "model", "training", "metric", "experiment", "tool"];
+  return `<div class="card"><h2>논문에서 찾은 연구 세부 정보 <span class="tag t-team">연구팀 전체</span></h2>
+    ${order.filter(t => fs.some(f => f.type === t)).map(t => `<div class="fgroup"><div class="ftype">${FACT_TYPE[t]}</div><div>
+      ${fs.map((f, i) => f.type !== t ? "" : `<div class="comp ${f.excluded ? "off" : ""}" style="padding:6px 0"><div class="q" style="color:var(--ink)" data-keep>${esc(f.text)}</div>
+        <div class="row"><span class="tag t-source">p.${f.page}</span><button class="btn sm" data-act="showFact" data-i="${i}">원문 보기</button><button class="btn sm" data-act="toggleFact" data-i="${i}">${f.excluded ? "다시 포함" : "제외"}</button></div></div>`).join("")}
+    </div></div>`).join("")}
+    <p class="small muted" style="margin:8px 0 0">인터뷰에서 이 중 내가 직접 한 부분을 확인하고, 경험 카드에 구체적인 조건으로 반영해요. 내가 하지 않은 부분은 내 성과로 쓰지 않아요.</p></div>`;
+}
+function overviewHTML(a){
+  const o = a && a.overview; if (!o || (!o.problem && !o.method && !(o.experiments || []).length)) return "";
+  return `<div class="card"><h2>연구 개요 <span class="tag t-team">AI 요약</span></h2>
+    <dl class="kv big">${o.problem ? `<dt>문제</dt><dd>${esc(o.problem)}</dd>` : ""}${o.method ? `<dt>방법</dt><dd>${esc(o.method)}</dd>` : ""}
+    ${(o.experiments || []).length ? `<dt>실험</dt><dd><ul class="xlist">${o.experiments.map(x => `<li>${esc(x)}</li>`).join("")}</ul></dd>` : ""}</dl>
+    <p class="small muted" style="margin:8px 0 0">연구팀 전체의 내용을 요약한 거예요. 인터뷰에서 이 중 내가 맡은 실험을 물어볼게요.</p></div>`;
+}
 VIEWS["interview"] = () => {
   const e = exp();
   if (!e) return `<p>진행 중인 인터뷰가 없어요.</p>`;
@@ -1061,7 +1166,7 @@ VIEWS["interview"] = () => {
   const others = S.exps.filter(x => x.id !== e.id);
   return `
   <div class="row" style="justify-content:space-between;align-items:flex-start">
-    <div><h1>AI 인터뷰</h1><p class="lead">${esc(short(src.analysis.topic, 60))} · 답변 ${answers}개</p></div>
+    <div><h1>AI 인터뷰</h1><p class="lead">${esc(src.analysis.topic)} · 답변 ${answers}개</p></div>
     <div class="row">${others.length ? `<select class="inp" style="width:auto" data-act-change="switchExp">${S.exps.map(x => `<option value="${x.id}" ${x.id === e.id ? "selected" : ""}>${esc(short(srcOf(x).analysis.topic, 24))}</option>`).join("")}</select>` : ""}
     <button class="btn sm" data-act="showSrcInfo">관련 연구 자료 보기</button></div>
   </div>
@@ -1130,7 +1235,7 @@ VIEWS["card"] = () => {
     : `<div class="cbar done"><span><span class="tag t-user">사용자 확인</span> 인터뷰 답변에서 만든 문장을 모두 확인했어요.</span></div>`; })()}
   <div class="split">
     <div class="card"><div class="star">
-      ${["S","T","A","R"].map(p => `<div class="k">${names[p]}</div><div>${c[p].length ? c[p].map(s => `<div class="sent ${s.id === S.selSent ? "sel" : ""} ${s.ex ? "ex" : ""}" data-act="selSent" data-id="${s.id}"><span class="tx">${esc(s.text)}</span>${labelTag(s)}</div>`).join("") : `<div class="sent" style="cursor:default"><span class="tx muted small">아직 내용이 없어요 — 보완 필요</span></div>`}</div>`).join("")}
+      ${["S","T","A","R"].map(p => `<div class="k">${names[p]}</div><div>${c[p].length ? c[p].map(s => `<div class="sent ${s.id === S.selSent ? "sel" : ""} ${s.ex ? "ex" : ""}" data-act="selSent" data-id="${s.id}"><span class="tx">${esc(s.text)}</span>${labelTag(s)}${s.ref.paper ? ` <span class="tag t-team">논문 p.${[...new Set(s.ref.paper.map(f => f.page))].join(", ")}</span>` : ""}</div>`).join("") : `<div class="sent" style="cursor:default"><span class="tx muted small">아직 내용이 없어요 — 보완 필요</span></div>`}</div>`).join("")}
     </div>
     ${c.gaps.length ? `<div class="card warn small" style="margin:16px 0 0"><b>보완 항목</b><ul style="margin:4px 0 0;padding-left:18px">${c.gaps.map(g => `<li>${esc(g)}</li>`).join("")}</ul></div>` : ""}
     </div>
@@ -1138,7 +1243,9 @@ VIEWS["card"] = () => {
       ${sel ? `<div class="small muted">선택한 문장 · ${names[sel.part]}</div>
         <div class="quote">${esc(sel.text)}</div>
         <dl class="kv"><dt>상태</dt><dd>${labelTag(sel)}</dd>
-        <dt>출처</dt><dd>${sel.ref.type === "source" ? `논문 p.${sel.ref.page}` : `인터뷰 답변 · ${esc(sel.ref.tag)}`}</dd></dl>
+        <dt>출처</dt><dd>${sel.ref.type === "source" ? `논문 p.${sel.ref.page}` : `인터뷰 답변 · ${esc(sel.ref.tag)}`}</dd>
+        ${sel.ref.paper ? `<dt>논문 근거</dt><dd>${sel.ref.paper.map((f, i) => `<div class="small" style="margin-bottom:4px"><span data-keep>${esc(f.text)}</span> · p.${f.page} <button class="btn link small" data-act="showPaperRef" data-id="${sel.id}" data-i="${i}">원문</button></div>`).join("")}</dd>` : ""}</dl>
+        ${sel.ref.paper ? `<p class="small muted">구체적인 조건은 논문에서, 내가 했다는 사실은 인터뷰 답변에서 가져왔어요. 맞는지 확인해 주세요.</p>` : ""}
         ${sel.team ? `<p class="small muted">연구팀의 결과예요. 출처가 있어도 개인 수행으로 자동 판단하지 않아요.</p>` : ""}
         <div class="row" style="margin-top:12px">
           ${sel.ref.type === "source" ? `<button class="btn sm" data-act="showRef" data-id="${sel.id}">원문 보기</button>` : ""}
@@ -1158,17 +1265,18 @@ VIEWS["map"] = () => {
   const cmap = Object.fromEntries(approved().map(c => [c.id, c]));
   return `
   <h1>이 경험은 직무와 어떻게 연결될까요?</h1>
-  <p class="lead">채용공고의 요구와 내가 한 행동을 나란히 확인하고, 맞지 않는 연결은 거절해 주세요.</p>
+  <p class="lead">채용공고의 요구와 내가 한 행동을 나란히 확인하고, 맞지 않는 연결은 거절해 주세요. 연결이 없거나 다르면 직접 고를 수도 있어요.</p>
   <div class="card">
     <div class="map" style="padding-top:0"><div class="h">요구 역량</div><div class="h">공고 문구</div><div class="h">나의 행동</div><div class="h">연결</div></div>
     ${comps.map(c => {
       const l = S.links.find(x => x.compId === c.id) || {strength:"none"};
       const card = cmap[l.cardId];
       const s = card && allSentences(card).find(x => x.id === l.sentId);
-      return `<div class="map"><div><b>${esc(c.name)}</b></div><div class="small muted">“${esc(short(c.quote, 70))}”</div>
-        <div class="small">${s ? `${esc(short(s.text, 80))}<div class="muted" style="margin-top:2px">${esc(short(card.title, 30))}</div>` : `<span class="muted">—</span>`}</div>
-        <div>${l.status === "rejected" ? `<span class="tag t-rej">거절됨</span>` : `<span class="tag ${STR[l.strength][1]}">${STR[l.strength][0]}</span>${l.status === "accepted" ? ` <span class="small" style="color:var(--teal)">✓</span>` : ""}`}
-          <div style="margin-top:6px"><button class="btn sm" data-act="linkDetail" data-id="${c.id}">상세 →</button></div></div></div>`;
+      return `<div class="map"><div><b>${esc(c.name)}</b></div><div class="small muted">“${esc(c.quote)}”</div>
+        <div class="small">${s ? `${esc(s.text)}<div class="muted" style="margin-top:2px">${esc(card.title)}</div>` : `<span class="muted">—</span>`}</div>
+        <div>${l.status === "rejected" ? `<span class="tag t-rej">거절됨</span>` : l.manual ? `<span class="tag t-user">직접 연결</span>` : `<span class="tag ${STR[l.strength][1]}">${STR[l.strength][0]}</span>${l.status === "accepted" ? ` <span class="small" style="color:var(--teal)">✓</span>` : ""}`}
+          <div style="margin-top:6px;display:flex;flex-direction:column;gap:4px;align-items:flex-start"><button class="btn sm" data-act="linkDetail" data-id="${c.id}">상세 →</button>
+          <button class="btn sm link" data-act="editLink" data-id="${c.id}">${l.sentId && l.status !== "rejected" ? "연결 수정" : "직접 연결"}</button></div></div></div>`;
     }).join("")}
   </div>
   <div class="nav"><button class="btn" data-act="go" data-to="cards">이전</button>
@@ -1200,12 +1308,12 @@ VIEWS["rank"] = () => {
 
 VIEWS["report"] = () => `
   <h1>지원할 이야기가 정리됐어요</h1>
-  <p class="lead">선택한 경험과 출처를 마지막으로 확인하세요. 수정은 경험 카드에서 하면 연결·추천에도 반영돼요.</p>
+  <p class="lead">문단 초안과 예상 질문까지 정리했어요. 수정은 경험 카드에서 하면 연결·추천·초안에도 반영돼요.</p>
   <div class="report">${reportHTML(false)}</div>
   <div class="nav"><div class="row">
       <button class="btn" data-act="go" data-to="rank">이전</button>
       <button class="btn" data-act="editFromReport">선택 문장 원본 편집</button></div>
-    <div class="row"><button class="btn" data-act="copyReport">텍스트 복사</button><button class="btn p" data-act="download">검토 후 다운로드</button></div></div>
+    <div class="row"><button class="btn" data-act="copyReport">텍스트 복사</button>${CONFIG.AI_MODE === "remote" ? `<button class="btn" data-act="printReport">PDF로 저장</button>` : ""}<button class="btn p" data-act="download">검토 후 다운로드</button></div></div>
   <div class="card soft" style="margin-top:18px">
     <b>사용해 보신 소감을 알려 주세요</b>
     <p class="small" style="margin:4px 0 8px">설문에 아래 세션 ID를 함께 적어 주시면 분석에 큰 도움이 돼요. 세션 ID: <b>${esc(S.sessionId)}</b></p>
@@ -1246,38 +1354,128 @@ VIEWS["data"] = () => {
 /* ============================ REPORT ============================ */
 function reportHTML(standalone){
   const cmap = Object.fromEntries(cards().map(c => [c.id, c]));
-  const comps = Object.fromEntries(S.job.competencies.map(c => [c.id, c]));
   const NM = {relevance:"직무 관련성", contribution:"개인 기여", evidence:"근거", specificity:"구체성", differentiation:"차별성"};
-  const lab = s => standalone ? ` <small>[${(LABEL[s.label] || LABEL.unverified)[0]}${s.team ? "·연구팀 결과" : ""}]</small>` : " " + labelTag(s);
-  const parts = S.selected.filter(id => cmap[id]).map((id, i) => {
-    const c = cmap[id]; const r = S.ranking.find(x => x.cardId === id);
-    const keep = arr => arr.filter(s => !s.ex);
-    const links = S.links.filter(l => l.cardId === id && l.status !== "rejected" && l.strength !== "none");
-    const srcs = [...new Set(allSentences(c).filter(s => !s.ex).map(s => s.ref.type === "source" ? `논문 p.${s.ref.page}` : `인터뷰 답변 · ${s.ref.tag}`))];
-    return `<h3>${i + 1}. ${esc(c.title)}</h3>
-      ${["S","T","A","R"].map(p => `<p><b>${{S:"상황",T:"과제",A:"행동",R:"결과"}[p]}</b> ${keep(c[p]).length ? keep(c[p]).map(s => esc(s.text) + lab(s)).join(" ") : "<span class='meta'>(보완 필요)</span>"}</p>`).join("")}
-      <p><b>직무 연결</b> ${links.length ? links.map(l => esc((comps[l.compId] || {}).name || "") + ` (${STR[l.strength][0]})`).join(", ") : "<span class='meta'>연결된 역량 없음</span>"}</p>
-      ${r ? `<p><b>추천 이유</b> ${Object.entries(r.criteria).map(([k, v]) => `${NM[k]} ${v.level}`).join(" · ")}</p>` : ""}
-      <p class="meta">출처: ${esc(srcs.join(" / "))}</p>
-      ${c.gaps.length ? `<p class="meta">추가로 확인할 내용: ${esc(c.gaps.join(" / "))}</p>` : ""}`;
-  }).join("");
+  const PART = {S:"상황", T:"과제", A:"행동", R:"결과"};
+  const lvCls = l => l === "높음" ? "t-strong" : l === "보통" ? "t-user" : "t-unv";
+  const selected = S.selected.filter(id => cmap[id]);
+  const comps = activeComps();
+  const linkOf = c => S.links.find(l => l.compId === c.id && l.status !== "rejected" && l.strength !== "none" && selected.includes(l.cardId));
+  const covered = comps.filter(c => linkOf(c)).length;
   const pp = prof(), who = [pp.name, pp.school, pp.major, pp.degree].filter(Boolean).join(" · ");
-  return `<div class="meta">${esc(S.job.title)}${S.job.company ? " · " + esc(S.job.company) : ""} · 연구 경험 보고서 · ${new Date().toLocaleDateString(ui.lang === "en" ? "en-US" : "ko-KR")}</div>
-    ${who ? `<div class="meta">지원자: ${esc(who)}</div>` : ""}
-    ${S.job.url ? `<div class="meta">채용공고: <a href="${esc(S.job.url)}" target="_blank" rel="noopener">${esc(S.job.url)}</a></div>` : ""}
-    <h2 style="font-size:20px;margin:6px 0 0">${esc(S.job.title || "R&D")} 지원을 위한 연구 경험 정리</h2>
-    <p class="meta">라벨 안내 — 논문 근거: 자료에서 확인 / 사용자 확인: 본인이 확인한 역할 / 확인 필요: 아직 확인 전. 연구팀 결과는 개인 성과로 표현하지 마세요.</p>
-    ${parts}`;
+  const date = new Date().toLocaleDateString(ui.lang === "en" ? "en-US" : "ko-KR");
+
+  const cover = `<header class="r-cover">
+    <div class="r-kicker">연구 경험 보고서 · ${esc(date)}</div>
+    <h2 class="r-title">${esc(S.job.title || "R&D")} 지원을 위한 연구 경험 정리</h2>
+    <dl class="r-meta">
+      <dt>지원 직무</dt><dd data-keep>${esc(S.job.title || "-")}${S.job.company ? ` · ${esc(S.job.company)}` : ""}</dd>
+      ${who ? `<dt>지원자</dt><dd data-keep>${esc(who)}</dd>` : ""}
+      ${S.job.url ? `<dt>채용공고</dt><dd><a href="${esc(S.job.url)}" target="_blank" rel="noopener">${esc(S.job.url)}</a></dd>` : ""}
+      <dt>선택한 이야기</dt><dd>${selected.length}</dd>
+    </dl></header>`;
+
+  const coverage = `<section class="r-sec"><h3>한눈에 보기</h3>
+    <p class="r-lead">요구 역량 ${comps.length}개 중 ${covered}개가 선택한 경험과 연결됐어요.</p>
+    <table class="r-table"><thead><tr><th>요구 역량</th><th>연결된 이야기</th><th>근거 문장</th><th>연결</th></tr></thead><tbody>
+    ${comps.map(c => { const l = linkOf(c); const card = l && cmap[l.cardId]; const sn = card && allSentences(card).find(x => x.id === l.sentId);
+      return `<tr class="${l ? "" : "r-miss"}"><td><b data-keep>${esc(c.name)}</b></td><td data-keep>${card ? esc(card.title) : "—"}</td><td data-keep>${sn ? esc(sn.text) : `<span class="r-muted">${"보완 필요: 인터뷰나 직접 연결로 채워 주세요"}</span>`}</td>
+        <td>${l ? (l.manual ? `<span class="tag t-user">직접 연결</span>` : `<span class="tag ${STR[l.strength][1]}">${STR[l.strength][0]}</span>`) : `<span class="tag t-unv">보완 필요</span>`}</td></tr>`; }).join("")}
+    </tbody></table></section>`;
+
+  const stories = selected.map((id, i) => {
+    const c = cmap[id]; const r = S.ranking.find(x => x.cardId === id); const d = (S.drafts || {})[id];
+    const sents = allSentences(c).filter(x => !x.ex);
+    const unconf = sents.filter(x => x.label === "unverified" && x.part !== "S").length;
+    const links = S.links.filter(l => l.cardId === id && l.status !== "rejected" && l.strength !== "none");
+    const facts = [...new Map(sents.flatMap(x => x.ref.paper || []).map(f => [f.id + "|" + f.page, f])).values()];
+    const answerTags = [...new Set(sents.filter(x => x.ref.type === "answer").map(x => x.ref.tag))];
+    const srcPages = [...new Set(sents.filter(x => x.ref.type === "source").map(x => x.ref.page))];
+    return `<section class="r-story">
+      <div class="r-story-head"><span class="r-num">이야기 ${i + 1}</span><h3 data-keep>${esc(c.title)}</h3>
+        ${d && d.hook ? `<p class="r-hook" data-keep>${esc(d.hook)}</p>` : ""}
+        ${r ? `<div class="r-chips">${Object.entries(r.criteria).map(([k, v]) => `<span class="tag ${lvCls(v.level)}">${NM[k]} ${v.level}</span>`).join(" ")}</div>` : ""}</div>
+
+      <h4>자기소개서 문단 초안</h4>
+      ${d && d.paragraph ? `<div class="r-draft" data-keep>${esc(d.paragraph)}</div>
+        ${unconf ? `<p class="r-warn">이 이야기에는 아직 확인하지 않은 문장 ${unconf}개가 있어요. 초안에 쓰인 내용이 사실인지 확인한 뒤 사용하세요.</p>` : ""}
+        ${d.dropped ? `<p class="r-warn">근거가 확인되지 않은 수치가 들어간 문장 ${d.dropped}개를 초안에서 뺐어요.</p>` : ""}`
+        : `<p class="r-muted">초안을 만들지 못했어요.</p>`}
+      ${standalone ? "" : `<div class="r-actions"><button class="btn sm" data-act="copyDraft" data-id="${id}">문단 복사</button><button class="btn sm" data-act="redraft" data-id="${id}">초안 다시 쓰기</button><button class="btn sm" data-act="openCardFromReport" data-id="${id}">경험 카드에서 수정</button></div>`}
+
+      <h4>STAR 정리</h4>
+      <div class="r-star">${["S","T","A","R"].map(p => { const xs = sents.filter(x => x.part === p);
+        return `<div class="r-k">${PART[p]}</div><div>${xs.length ? `<ul>${xs.map(x => `<li><span data-keep>${esc(x.text)}</span> ${labelTag(x)}${x.ref.paper ? ` <span class="tag t-team">논문 p.${[...new Set(x.ref.paper.map(f => f.page))].join(", ")}</span>` : ""}</li>`).join("")}</ul>` : `<span class="r-muted">(보완 필요)</span>`}</div>`; }).join("")}</div>
+
+      <h4>직무 연결</h4>
+      ${links.length ? `<ul class="r-links">${links.map(l => { const cp = S.job.competencies.find(x => x.id === l.compId) || {}; const sn = sents.find(x => x.id === l.sentId);
+        return `<li><b data-keep>${esc(cp.name || "")}</b> ${l.manual ? `<span class="tag t-user">직접 연결</span>` : `<span class="tag ${STR[l.strength][1]}">${STR[l.strength][0]}</span>`}<div class="r-sub" data-keep>${sn ? esc(sn.text) : ""}</div></li>`; }).join("")}</ul>` : `<p class="r-muted">연결된 역량 없음</p>`}
+
+      ${d && d.questions && d.questions.length ? `<h4>면접 대비 예상 질문</h4><ol class="r-q">${d.questions.map(q => `<li><span data-keep>${esc(q.q)}</span>${q.tip ? `<div class="r-sub" data-keep>${esc(q.tip)}</div>` : ""}</li>`).join("")}</ol>` : ""}
+
+      <h4>근거</h4>
+      <ul class="r-src">
+        ${answerTags.length ? `<li>인터뷰 답변 · ${answerTags.map(esc).join(", ")}</li>` : ""}
+        ${srcPages.map(p => `<li>논문 p.${p}</li>`).join("")}
+        ${facts.map(f => `<li><span data-keep>${esc(f.text)}</span> · 논문 p.${f.page}</li>`).join("")}
+      </ul>
+
+      ${c.gaps.length || unconf ? `<h4>보완할 점</h4><ul class="r-gaps">${c.gaps.map(g => `<li>${esc(g)}</li>`).join("")}${unconf ? `<li>확인 필요 문장 ${unconf}개</li>` : ""}</ul>` : ""}
+    </section>`;
+  }).join("");
+
+  const foot = `<footer class="r-foot"><b>라벨 안내</b> — <span class="tag t-source">논문 근거</span> 자료에서 확인 · <span class="tag t-user">사용자 확인</span> 본인이 확인한 역할 · <span class="tag t-unv">확인 필요</span> 아직 확인 전 · <span class="tag t-team">연구팀 결과</span> 팀의 결과
+    <p>문단 초안은 AI가 경험 카드의 문장만으로 쓴 초안이에요. 내 말투로 다듬고, 연구팀 결과를 개인 성과로 표현하지 않았는지 꼭 확인하세요.</p></footer>`;
+  return cover + coverage + stories + foot;
 }
+const REPORT_CSS = `body{font-family:'Noto Sans KR',-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:#1F2A28;line-height:1.7;max-width:820px;margin:32px auto;padding:0 24px}
+a{color:#22675E}.tag{display:inline-block;font-size:11px;border-radius:5px;padding:0 6px;font-weight:600;white-space:nowrap}
+.t-source,.t-strong{background:#E5F1EC;color:#22675E}.t-user{background:#E8EFFB;color:#2D4F8A}.t-unv,.t-weak{background:#FDF3E3;color:#8A5A12}.t-team,.t-none{background:#EEE;color:#555}
+.r-cover{border-bottom:3px solid #22675E;padding-bottom:14px;margin-bottom:18px}.r-kicker{font-size:12px;color:#6B7774;letter-spacing:.04em}.r-title{font-size:24px;margin:4px 0 10px}
+.r-meta{display:grid;grid-template-columns:100px 1fr;gap:2px 12px;font-size:13.5px;margin:0}.r-meta dt{color:#6B7774}.r-meta dd{margin:0}
+.r-sec,.r-story{margin:22px 0}.r-sec h3{font-size:17px;margin:0 0 6px}.r-lead{margin:0 0 8px;color:#22675E;font-weight:600}
+.r-table{width:100%;border-collapse:collapse;font-size:13px}.r-table th{text-align:left;background:#E5F1EC;padding:7px 8px;font-weight:700}.r-table td{border-bottom:1px solid #E3E6E1;padding:7px 8px;vertical-align:top}.r-miss td{background:#FFFBF3}
+.r-story{border-top:1px solid #E3E6E1;padding-top:16px}.r-num{font-size:12px;font-weight:700;color:#22675E}.r-story h3{font-size:19px;margin:2px 0 4px}.r-hook{margin:0 0 6px;font-style:italic;color:#3A4644}.r-chips{display:flex;flex-wrap:wrap;gap:4px}
+.r-story h4{font-size:14px;color:#22675E;margin:16px 0 6px;text-transform:none}.r-draft{background:#F8F7F2;border-left:3px solid #22675E;padding:12px 16px;border-radius:6px;white-space:pre-wrap}
+.r-star{display:grid;grid-template-columns:56px 1fr;gap:4px 10px;font-size:14px}.r-k{font-weight:700;color:#22675E}.r-star ul,.r-links,.r-src,.r-gaps{margin:0;padding-left:18px}.r-q{padding-left:20px;margin:0}
+.r-sub{font-size:13px;color:#6B7774}.r-muted{color:#8A9693;font-size:13px}.r-warn{font-size:12.5px;color:#8A5A12;background:#FDF3E3;border-radius:6px;padding:5px 10px;margin:6px 0 0}
+.r-src,.r-gaps{font-size:13px}.r-foot{border-top:1px solid #E3E6E1;margin-top:26px;padding-top:12px;font-size:12px;color:#6B7774}
+@media print{body{margin:0;max-width:none}.r-story{break-before:page}.r-table tr,.r-star,.r-draft{break-inside:avoid}a{color:inherit}}`;
 function reportText(){
   const d = document.createElement("div"); d.innerHTML = reportHTML(true); translateDOM(d);
-  d.querySelectorAll("h3,p,h2,div").forEach(el => el.append("\n"));
-  return d.textContent.replace(/\n{3,}/g, "\n\n").trim();
+  d.querySelectorAll("td,th").forEach(el => el.append(" | "));
+  d.querySelectorAll("li").forEach(el => el.prepend("- "));
+  d.querySelectorAll("h2,h3").forEach(el => { el.prepend("\n"); el.append("\n"); });
+  d.querySelectorAll("h4").forEach(el => { el.prepend("\n["); el.append("]"); });
+  d.querySelectorAll("p,div,li,tr,dt,dd,section,header").forEach(el => el.append("\n"));
+  return d.textContent.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+/* ---- report drafts (cover-letter paragraph + interview questions) ---- */
+function draftInput(c){
+  const comps = Object.fromEntries(S.job.competencies.map(x => [x.id, x]));
+  const sents = allSentences(c).filter(x => !x.ex);
+  const links = S.links.filter(l => l.cardId === c.id && l.status !== "rejected" && l.strength !== "none").map(l => {
+    const sn = sents.find(x => x.id === l.sentId); const cp = comps[l.compId] || {};
+    return {comp: cp.name || "", quote: cp.quote || "", sentence: sn ? sn.text : ""};
+  });
+  return {jobTitle:S.job.title, company:S.job.company, card:{id:c.id, title:c.title, sentences:sents.map(x => ({part:x.part, text:x.text, label:x.label, team:!!x.team, paper:(x.ref.paper || []).map(f => ({text:f.text, excerpt:f.excerpt}))}))}, links};
+}
+const draftSig = c => JSON.stringify([draftInput(c), ui.lang]);
+async function ensureDrafts(force){
+  S.drafts = S.drafts || {};
+  const cmap = Object.fromEntries(cards().map(c => [c.id, c]));
+  const todo = S.selected.filter(id => cmap[id] && (force === id || !S.drafts[id] || S.drafts[id].sig !== draftSig(cmap[id])));
+  for (let i = 0; i < todo.length; i++) {
+    const c = cmap[todo[i]];
+    const out = await runAI("draftStory", draftInput(c), `자기소개서 문단 초안을 쓰고 있어요… (${i + 1}/${todo.length})`);
+    if (out) S.drafts[c.id] = {sig:draftSig(c), hook:out.hook || "", paragraph:out.paragraph || "", questions:out.questions || [], dropped:out.dropped || 0};
+  }
+  save();
 }
 
 /* ============================ ACTIONS ============================ */
 const ACT = {
-  step: d => go(STEPS[+d.i].to === "interview" && exp() && exp().summary && exp().done ? "summary" : STEPS[+d.i].to),
+  step: async d => { if (STEPS[+d.i].to === "report") { await ensureDrafts(false); } go(STEPS[+d.i].to === "interview" && exp() && exp().summary && exp().done ? "summary" : STEPS[+d.i].to); },
   go: d => go(d.to),
   back: () => go(S.prevView && S.prevView !== "data" ? S.prevView : "job-input"),
   home: () => { if (!ui.busy) go("start"); },
@@ -1378,6 +1576,12 @@ const ACT = {
     S.sources.push(src); S.pending = null; logEv("source_added", {kind:"manual"});
     startInterview(src.id, m);
   },
+  showFact: d => { const s = S.sources.find(x => x.id === S.curSource); const f = s.analysis.facts[+d.i]; openSource(s, f.page, f.excerpt); },
+  toggleFact: d => { const s = S.sources.find(x => x.id === S.curSource); const f = s.analysis.facts[+d.i]; f.excluded = !f.excluded; save(); render(); },
+  showPaperRef: d => {
+    const c = cards().find(x => x.id === S.curCard); const sn = allSentences(c).find(x => x.id === d.id); const e = S.exps.find(x => x.id === c.expId);
+    const f = sn && sn.ref.paper && sn.ref.paper[+d.i]; if (f) openSource(srcOf(e), f.page, f.excerpt);
+  },
   editTopic: () => { const s = S.sources.find(x => x.id === S.curSource); s.editTopic = true; render(); },
   saveTopic: () => { const s = S.sources.find(x => x.id === S.curSource); s.analysis.topic = $("#topicIn").value.trim() || s.analysis.topic; s.editTopic = false; save(); render(); },
   toggleFinding: d => { const s = S.sources.find(x => x.id === S.curSource); const f = s.analysis.findings[+d.i]; f.excluded = !f.excluded; save(); render(); },
@@ -1388,6 +1592,8 @@ const ACT = {
     if (!s) return noAccess("이 인터뷰에 연결된 자료가 삭제되었어요.");
     const a = s.analysis;
     ui.drawer = {title:"관련 연구 자료", html:`<p><b>${esc(a.topic)}</b><br><span class="small muted">${esc(s.name)}</span></p>
+      ${a.overview && a.overview.experiments && a.overview.experiments.length ? `<div class="small"><b>논문의 실험</b><ul class="xlist">${a.overview.experiments.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
+      ${a.contribution ? `<div class="small"><b>논문의 저자 기여 문구</b> · p.${a.contribution.page}</div><div class="quote" data-keep>${esc(a.contribution.text)}</div>` : ""}
       ${s.manual ? `<div class="quote">${esc(s.manual.role)}${s.manual.result ? "\n\n" + esc(s.manual.result) : ""}</div>` : ""}
       ${a.findings.map(f => `<div class="quote">${esc(f.excerpt)}<div class="small muted" style="margin-top:6px">p.${f.page} · 연구팀 결과</div></div>`).join("")}
       <p class="small muted">자료의 결과는 연구팀의 결과예요. 본인의 기여는 인터뷰 답변으로 확인해요.</p>`};
@@ -1422,7 +1628,7 @@ const ACT = {
   },
   makeCard: async () => {
     const e = exp(); const src = srcOf(e);
-    const out = await runAI("buildStarCard", {topic:src.analysis.topic, sourceName:src.name, sourceKind:src.kind, findings:src.analysis.findings, transcript:e.transcript, manual:src.manual}, "STAR 경험 카드를 만들고 있어요…");
+    const out = await runAI("buildStarCard", {topic:src.analysis.topic, sourceName:src.name, sourceKind:src.kind, findings:src.analysis.findings, facts:(src.analysis.facts || []).filter(f => !f.excluded), overview:src.analysis.overview || null, transcript:e.transcript, manual:src.manual}, "STAR 경험 카드를 만들고 있어요…");
     if (!out) return;
     const id = e.card ? e.card.id : uid("k");
     const tagIds = arr => arr.map(s => ({...s, id:uid("t")}));
@@ -1488,12 +1694,53 @@ const ACT = {
     doIt();
   },
   toMap: async () => { await refreshLinks(); go("map"); },
+  editLink: d => {
+    const comp = S.job.competencies.find(x => x.id === d.id); if (!comp) return;
+    const cur = S.links.find(x => x.compId === d.id);
+    const cs = approved();
+    const NAMES = {T:"과제", A:"행동", R:"결과"};
+    const opts = cs.map(c => `<div class="lgroup"><div class="lcard">${esc(c.title)}</div>
+      ${allSentences(c).filter(x => !x.ex && x.part !== "S" && !x.team).map(x => `<label class="check lopt"><input type="radio" name="lsel" value="${c.id}|${x.id}" ${cur && cur.sentId === x.id && cur.status !== "rejected" ? "checked" : ""}>
+        <span><span class="tag t-team">${NAMES[x.part]}</span> <span data-keep>${esc(x.text)}</span> ${labelTag(x)}</span></label>`).join("")}</div>`).join("");
+    ui.modal = {pill:comp.name, title:"이 역량을 보여주는 행동을 골라 주세요", body:`
+      <p class="mnote" style="margin:0 0 10px">공고 문구: “<span data-keep>${esc(comp.quote)}</span>”</p>
+      <div class="clist">${opts}
+        <div class="lgroup"><label class="check lopt"><input type="radio" name="lsel" value="__new" ${!cs.length ? "checked" : ""}> <span><b>새 문장 직접 쓰기</b></span></label>
+          <div class="lnew">${cs.length > 1 ? `<select class="inp" id="lnCard" style="margin-bottom:6px">${cs.map(c => `<option value="${c.id}">${esc(c.title)}</option>`).join("")}</select>` : ""}
+          <textarea class="inp" id="lnText" style="min-height:70px" placeholder="이 역량을 보여주는 내 행동을 한 문장으로 적어 주세요."></textarea></div></div>
+      </div>
+      <label class="f" style="margin-top:4px">연결 이유 <small>선택</small></label><input class="inp" id="lnWhy" placeholder="예: 공고의 실험 설계 요구와 내가 조건을 고정해 비교한 경험이 맞아요." value="${esc(cur && cur.manual ? cur.note || "" : "")}">
+      <p class="mnote">직접 쓴 문장은 경험 카드의 행동에 “사용자 확인”으로 추가돼요.</p>`,
+      acts:[{label:"취소", fn:closeModal},
+        ...(cur && cur.sentId && cur.status !== "rejected" ? [{label:"연결 해제", d:true, fn:() => { cur.status = "rejected"; S.rankStale = true; logEv("link_removed"); closeModal(); save(); render(); }}] : []),
+        {label:"연결 저장", p:true, fn:() => {
+          const pick = (document.querySelector('input[name="lsel"]:checked') || {}).value;
+          const typed = ($("#lnText").value || "").trim();
+          const note = ($("#lnWhy").value || "").trim();
+          let cardId, sentId;
+          if (pick === "__new" || (!pick && typed)) {
+            if (!typed) return toast("새 문장을 입력해 주세요.");
+            const card = cs.find(c => c.id === (($("#lnCard") || {}).value || (cs[0] && cs[0].id)));
+            if (!card) return toast("먼저 경험 카드를 검토 완료해 주세요.");
+            const ns = {id:uid("t"), text:typed, label:"user", ref:{type:"answer", tag:"직접 입력"}};
+            card.A.push(ns); cardId = card.id; sentId = ns.id;
+          } else if (pick) { [cardId, sentId] = pick.split("|"); }
+          else return toast("행동을 하나 고르거나 새 문장을 써 주세요.");
+          S.links = S.links.filter(x => x.compId !== comp.id);
+          S.links.push({compId:comp.id, cardId, sentId, strength:"strong", manual:true, status:"accepted", note,
+            rationale: note || "사용자가 직접 연결했어요."});
+          S.rankStale = true; logEv("link_manual", {newSentence: pick === "__new"});
+          closeModal(); save(); render(); toast("연결을 저장했어요.");
+        }}]};
+    renderLayer();
+    setTimeout(() => { const t = $("#lnText"); if (t) t.addEventListener("focus", () => { const r = document.querySelector('input[name="lsel"][value="__new"]'); if (r) r.checked = true; }); }, 0);
+  },
   linkDetail: d => {
     const c = S.job.competencies.find(x => x.id === d.id); const l = S.links.find(x => x.compId === d.id);
     const card = approved().find(x => x.id === l.cardId); const s = card && allSentences(card).find(x => x.id === l.sentId);
     ui.modal = {title:"이 연결이 나의 경험과 맞나요?", body:`<dl class="kv"><dt>요구 역량</dt><dd><b>${esc(c.name)}</b></dd><dt>공고 문구</dt><dd>“${esc(c.quote)}”</dd>
       <dt>연결된 표현</dt><dd>${s ? esc(s.text) + " " + labelTag(s) : "—"}</dd><dt>판단</dt><dd><span class="tag ${STR[l.strength][1]}">${STR[l.strength][0]}</span> ${esc(l.rationale)}</dd></dl>`,
-      acts: l.strength === "none" ? [{label:"닫기", fn:closeModal}, {label:"인터뷰에서 보완", p:true, fn:() => { closeModal(); const e = S.exps[0]; if (e) { S.curExp = e.id; ACT.moreAnswers(); } }}]
+      acts: l.strength === "none" ? [{label:"닫기", fn:closeModal}, {label:"직접 연결", fn:() => { closeModal(); ACT.editLink({id:c.id}); }}, {label:"인터뷰에서 보완", p:true, fn:() => { closeModal(); const e = S.exps[0]; if (e) { S.curExp = e.id; ACT.moreAnswers(); } }}]
         : [{label:"닫기", fn:closeModal}, {label:"연결 거절", d:true, fn:() => { l.status = "rejected"; S.rankStale = true; logEv("link_rejected"); closeModal(); save(); render(); }}, {label:"연결 확인", p:true, fn:() => { l.status = "accepted"; S.rankStale = true; logEv("link_accepted"); closeModal(); save(); render(); }}]};
     renderLayer();
   },
@@ -1509,11 +1756,15 @@ const ACT = {
     go("rank");
   },
   toggleWhy: d => { ui.why = ui.why === d.id ? null : d.id; render(); },
-  toReport: () => { S.reportVer++; logEv("report_view", {n:S.selected.length}); go("report"); },
+  toReport: async () => { S.reportVer++; logEv("report_view", {n:S.selected.length}); await ensureDrafts(false); go("report"); },
+  redraft: async d => { await ensureDrafts(d.id); render(); },
+  copyDraft: async d => { const x = (S.drafts || {})[d.id]; if (!x) return; try { await navigator.clipboard.writeText(x.paragraph); toast("문단을 복사했어요."); } catch(e) { showTextFallback(x.paragraph); } },
+  openCardFromReport: d => { S.curCard = d.id; S.selSent = null; go("card"); },
+  printReport: () => { try { window.print(); } catch(e) { toast("이 화면에서는 인쇄를 열 수 없어요. 다운로드한 파일을 열어 PDF로 저장해 주세요."); } },
   editFromReport: () => { S.curCard = S.selected[0]; S.selSent = null; go("card"); },
   copyReport: async () => { try { await navigator.clipboard.writeText(reportText()); toast("보고서 내용을 복사했어요."); logEv("report_copy"); } catch(e) { showTextFallback(reportText()); } },
   download: async () => {
-    const html = `<!DOCTYPE html><html lang="${ui.lang}"><head><meta charset="utf-8"><title>My Story ${ui.lang === "en" ? "report" : "보고서"}</title><style>body{font-family:'Noto Sans KR',sans-serif;max-width:760px;margin:40px auto;padding:0 20px;line-height:1.7;color:#1F2A28}h3{color:#22675E}.meta{color:#6B7774;font-size:13px}small{color:#8A5A12}</style></head><body>${(() => { const d = document.createElement("div"); d.innerHTML = reportHTML(true); translateDOM(d); return d.innerHTML; })()}</body></html>`;
+    const html = `<!DOCTYPE html><html lang="${ui.lang}"><head><meta charset="utf-8"><title>My Story ${ui.lang === "en" ? "report" : "보고서"}</title><style>${REPORT_CSS}</style></head><body>${(() => { const d = document.createElement("div"); d.innerHTML = reportHTML(true); translateDOM(d); return d.innerHTML; })()}</body></html>`;
     const r = await saveFile(`MyStory_${ui.lang === "en" ? "report" : "보고서"}_${new Date().toISOString().slice(0, 10)}.html`, html, "text/html");
     logEv("report_download", {result:r});
     if (r === "failed") {
@@ -1528,7 +1779,7 @@ const ACT = {
     ui.modal = {pill:KIND[s.kind], title:srcTitle(s), body:`<dl class="kv big">
       ${s.kind === "pdf" ? `<dt>파일</dt><dd>${esc(s.name)}${s.pages ? ` · ${s.pages.length}쪽` : s.purged ? ` · <span class="muted">원문 삭제됨</span>` : ""}</dd>` : ""}
       ${s.kind === "github" ? `<dt>저장소</dt><dd>${srcLink(s)}</dd>` : ""}
-      ${s.kind === "manual" ? `<dt>내용</dt><dd>${esc(short(s.manual && s.manual.topic, 60))}</dd>` : ""}
+      ${s.kind === "manual" ? `<dt>내용</dt><dd>${esc(s.manual && s.manual.topic)}</dd>` : ""}
       <dt>분석 상태</dt><dd>${esc(STATUS[s.status] || "등록")}</dd>
       <dt>AI 처리</dt><dd>${s.consent === "withdrawn" ? `<span class="tag t-rej">동의 철회됨</span>` : `<span class="tag t-strong">동의함</span>`}</dd>
       <dt>보관 기간</dt><dd>${esc(s.retention || RETENTION[0])}</dd>
@@ -1639,7 +1890,7 @@ async function analyzePending(){
   const pages = p.kind === "github" ? [{n:1, text:p.text || ""}] : p.pages;
   const out = await runAI("analyzeSource", {kind:p.kind, name:p.name, pages}, `${p.name}에서 내용을 확인하고 있어요…`);
   if (!out) return;
-  const src = {id:uid("s"), kind:p.kind, name:p.name, pages, consent:"granted", status:"analyzed", analysis:{topic:out.topic, findings:out.findings, notes:out.notes}};
+  const src = {id:uid("s"), kind:p.kind, name:p.name, pages, consent:"granted", status:"analyzed", analysis:{topic:out.topic, findings:out.findings, notes:out.notes, overview:out.overview || null, facts:out.facts || [], contribution:out.contribution || null}};
   S.sources.push(src); S.curSource = src.id; S.pending = null;
   logEv("source_added", {kind:p.kind, findings:out.findings.length});
   go("src-result");
@@ -1663,7 +1914,7 @@ async function askNext(extra){
   }
   ui.thinking = true; render(); scrollChat();
   let out;
-  try { out = await AI.call("nextQuestion", {topic:src.analysis.topic, findings:src.analysis.findings.filter(f => !f.excluded), competencies:activeComps().map(c => c.name), transcript:e.transcript, extra}); }
+  try { out = await AI.call("nextQuestion", {topic:src.analysis.topic, findings:src.analysis.findings.filter(f => !f.excluded), overview:src.analysis.overview || null, contribution:src.analysis.contribution || null, facts:(src.analysis.facts || []).filter(f => !f.excluded), competencies:activeComps().map(c => c.name), transcript:e.transcript, extra}); }
   catch(err) {
     ui.thinking = false; logEv("ai_fail", {task:"nextQuestion"});
     const lastMe = e.transcript[e.transcript.length - 1];
@@ -1699,7 +1950,12 @@ async function refreshLinks(){
   const out = await runAI("mapCompetencies", {competencies:activeComps().map(c => ({id:c.id, name:c.name, quote:c.quote})), cards:cs}, "직무 역량과 경험을 연결하고 있어요…");
   if (!out) return;
   const prev = S.links;
-  S.links = out.links.map(l => { const p = prev.find(x => x.compId === l.compId && x.sentId === l.sentId); return {...l, status: p ? p.status : "pending"}; });
+  const alive = id => approved().some(c => allSentences(c).some(x => x.id === id && !x.ex));
+  S.links = out.links.map(l => {
+    const man = prev.find(x => x.compId === l.compId && x.manual && alive(x.sentId));
+    if (man) return man;                                   // links the user set by hand are kept
+    const p = prev.find(x => x.compId === l.compId && x.sentId === l.sentId); return {...l, status: p ? p.status : "pending"};
+  });
   S.linksStale = false; S.rankStale = true; save();
 }
 

@@ -71,6 +71,7 @@ Each server task must return the **same JSON shape as `MockAI`** in index.html (
 | buildStarCard {topic, sourceName, sourceKind, findings, transcript, manual} | main | {title, S, T, A, R, gaps} — sentence = {text, label, ref, team?}. **Labels set by server**: answers → "unverified", paper results → "source"+team. Sentences with numbers the user never said are removed (+ gap note). |
 | mapCompetencies {competencies, cards:[{id,title,sentences}]} | main | {links:[{compId, cardId, sentId, strength strong/weak/none, rationale}]} — invalid ids → none; team results never "strong" |
 | rankStories {cards, links} | main | {ranking:[{cardId, score, summary, criteria:{relevance, contribution, evidence, specificity, differentiation: {level 높음/보통/보완 필요, reason}}}]} |
+| draftStory {jobTitle, company, card:{id,title,sentences:[{part,text,label,team,paper}]}, links:[{comp,quote,sentence}]} | main | {hook, paragraph, questions:[{q,tip}], dropped} — cover-letter paragraph + likely interview questions for one story; sentences with numbers not in the card/cited paper facts are removed (`dropped`) |
 
 ## Product rules to keep (from SSRD)
 
@@ -95,9 +96,18 @@ Each server task must return the **same JSON shape as `MockAI`** in index.html (
 
 - **Profile** (sidebar, above 데이터 관리): name, school, major, degree, research field, jobs of interest. Saved in `STORE.profile`. Shown on the report. Only degree/major/field/interest are sent to the AI (`profile` in the /api/ai body → `sys(ctx)` in _tasks.js); name and school are never sent.
 - **Delete tasks** on the start screen: trash button per row and swipe-left (`.swipe`), with confirm popup. Empty tasks (no title, posting, sources or interviews) are removed automatically when returning to the task list.
+- **Report (06)**: cover (job, applicant, link, date) → "한눈에 보기" coverage table (each required competency → linked story/sentence, or 보완 필요) → one section per selected story: hook, cover-letter paragraph draft (`S.drafts[cardId]`, regenerated only when the card/links/language change — signature `draftSig`), copy / rewrite / edit-in-card buttons, STAR with labels and paper pages, job links, likely interview questions with tips, evidence (interview tags, paper pages and details), gaps. Drafts are made in `ensureDrafts()` when opening the report (one AI call per story). Download = standalone HTML with `REPORT_CSS` (A4 print: one story per page); "PDF로 저장" (window.print) only in remote mode. Warnings shown if the story still has unconfirmed sentences or the server dropped number sentences.
 - **Job posting link** on 목표 직무: `S.job.url`, "공고 불러오기" calls `/api/fetch-jd` (remote mode only; demo mode just saves the link). Link is shown on the report. Many Korean job sites need login or render with JS → then the user pastes the text.
 - **Language switch** (top bar 한국어 / English, `ui.lang`, localStorage `mystory-lang`): the UI is written in Korean and `translateDOM()` translates rendered text using `EN` (exact) + `EN_RULES` (patterns). User content is never translated. In remote mode `lang` is sent to the server and the AI writes in English; fixed server strings use `T(ctx, ko, en)`. Select `<option>`s keep Korean `value`s. When adding UI text, add its English to `EN` (or a rule).
 - Fixed: name clash in buildStarCard (`const T` hid the `T()` helper) — would have broken card creation.
+
+## Paper analysis (2026-11-06, late)
+
+- `analyzeSource` sends the whole paper (references cut; >90k chars → first page + result-heavy pages) and returns `topic, findings, notes, overview{problem, method, experiments}, facts[{id, type, text, page, excerpt}], contribution{text, page}|null`.
+- `facts` = research details (hardware, data, model, training, metric, experiment, tool). Every fact/finding/contribution must pass `grounded()` (tolerant to PDF noise, strict on numbers).
+- Interview questions get `overview`, `facts`, `contribution` and ask about specific experiments/settings without assuming the user did them.
+- `buildStarCard` gets `facts`: details are added only to actions the user said they did; the sentence cites fact IDs → `ref.paper` (shown as "논문 p.N" tag + evidence in the side panel). Numbers allowed = user's numbers + numbers in cited facts; personal Result sentences only user's numbers; team results stay team results.
+- The user can exclude facts on the result screen; excluded facts are not sent.
 
 ## Status (2026-11-06)
 
