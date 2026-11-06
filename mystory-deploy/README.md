@@ -8,6 +8,7 @@ pdf.min.js            PDF reader (runs in the browser)
 pdf.worker.min.js
 api/ai.js             server: the 7 AI tasks → FactChat gateway   (your API key is used only here)
 api/health.js         server: "is AI connected?" + list your models
+api/fetch-jd.js       server: load a job posting from a link (공고 불러오기)
 api/_lib.js           gateway call + shared rules for the AI
 api/_tasks.js         the 7 prompts and the checks on each answer
 vercel.json           gives the AI calls up to 60 seconds

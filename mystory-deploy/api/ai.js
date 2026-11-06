@@ -13,7 +13,8 @@ module.exports = async (req, res) => {
   if (JSON.stringify(body.input || {}).length > 300000) return res.status(413).json({error: "입력 내용이 너무 길어요"});
   const started = Date.now();
   try {
-    const out = await TASKS[task](body.input || {});
+    const ctx = {lang: body.lang === "en" ? "en" : "ko", profile: body.profile && typeof body.profile === "object" ? body.profile : null};
+    const out = await TASKS[task](body.input || {}, ctx);
     console.log(JSON.stringify({task, ms: Date.now() - started, credits: out._credits, tokens: out._tokens}));
     return res.status(200).json(out);
   } catch (e) {

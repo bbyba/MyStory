@@ -32,6 +32,11 @@ a{color:var(--teal)}
 .step:disabled{opacity:.42;cursor:not-allowed}
 .step .ck{margin-left:auto;color:var(--teal);font-size:13px}
 .side .spacer{flex:1}
+.profile-link{display:flex;align-items:center;gap:10px;border:0;background:transparent;text-align:left;padding:10px 10px;border-radius:12px;color:var(--ink);margin-bottom:4px}
+.profile-link:hover,.profile-link.on{background:rgba(255,255,255,.7)}
+.profile-link .avatar{width:34px;height:34px;border-radius:50%;background:var(--teal);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none;font-size:15px}
+.profile-link b{display:block;font-size:14.5px;font-weight:700}
+.profile-link small{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px}
 .side .sub{border:0;background:transparent;text-align:left;padding:8px 12px;border-radius:9px;color:var(--muted);font-size:14.5px;text-decoration:underline;text-underline-offset:3px}
 .side .sub:hover,.step:not(:disabled):hover{background:rgba(255,255,255,.6)}
 main{min-width:0;display:flex;flex-direction:column}
@@ -128,6 +133,16 @@ textarea.inp{min-height:110px;resize:vertical}
 .newtask .tx span{color:var(--muted)}
 .btn.big{padding:12px 0;width:200px;font-size:16px;border-radius:10px}
 h2.sec{font-size:19px;margin:0 0 14px}
+.swipe{position:relative;margin-bottom:12px;border-radius:14px;overflow:hidden;touch-action:pan-y}
+.swipe .taskrow{margin-bottom:0;position:relative;z-index:1;transition:transform .2s ease;user-select:none}
+.swipe.dragging .taskrow{transition:none}
+.swipe.open .taskrow{transform:translateX(-112px)}
+.swipe-del{position:absolute;top:0;right:0;bottom:0;width:112px;border:0;background:var(--red);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-weight:700;font-size:14px}
+.icon-btn{border:1px solid var(--line);background:var(--white);color:var(--muted);width:46px;height:46px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex:none}
+.icon-btn:hover{color:var(--red);border-color:#EBC3BA;background:var(--red-bg)}
+.ok-note{color:var(--teal)}
+.warn-note{color:var(--amber-t);background:var(--amber);border-radius:8px;padding:6px 10px}
+.hint{font-size:13px;color:var(--muted);margin:4px 2px 0}
 .taskrow{display:flex;align-items:center;gap:20px;background:var(--white);border:1px solid var(--line);border-radius:14px;padding:20px 28px;margin-bottom:12px}
 .taskrow .tx b{font-size:18px}
 .pill{align-self:flex-start;background:var(--mint);color:var(--teal);font-size:13px;font-weight:500;border-radius:8px;padding:3px 18px}
@@ -191,6 +206,9 @@ ul.clean li:last-child{border-bottom:0}
 .clist{display:flex;flex-direction:column;gap:10px;max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:16px;background:var(--cream)}
 .clist .check{font-size:14.5px}
 .check.attest{font-size:15px;font-weight:500}
+.langsw{display:flex;background:var(--white);border:1px solid var(--line);border-radius:20px;padding:2px}
+.langsw button{border:0;background:transparent;padding:3px 12px;border-radius:16px;font-size:12.5px;color:var(--muted)}
+.langsw button.on{background:var(--teal);color:#fff;font-weight:500}
 .tbtn{position:fixed;right:18px;bottom:18px;z-index:30;border:1px dashed var(--amber-b);background:var(--amber);color:var(--amber-t);border-radius:20px;padding:7px 14px;font-size:13px;font-weight:500;box-shadow:0 4px 12px rgba(0,0,0,.08)}
 .tlist{display:flex;flex-direction:column;gap:8px}
 .tlist .btn{text-align:left;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
@@ -260,7 +278,7 @@ const AI = {
       if (ui.remote && ui.remote.accessCode && !getCode()) { if (!(await askAccessCode(false))) throw new Error("참여 코드가 필요해요"); }
       let res;
       try {
-        res = await fetch(CONFIG.AI_ENDPOINT, {method:"POST", headers:{"Content-Type":"application/json", "x-access-code":getCode()}, body:JSON.stringify({task, input})});
+        res = await fetch(CONFIG.AI_ENDPOINT, {method:"POST", headers:{"Content-Type":"application/json", "x-access-code":getCode()}, body:JSON.stringify({task, input, profile:profContext(), lang:ui.lang || "ko"})});
       } catch(e) { throw new Error("서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요."); }
       if (res.status === 401 && !_retry) { setCode(""); if (!(await askAccessCode(true))) throw new Error("참여 코드가 필요해요"); return AI.call(task, input, true); }
       let j = null; try { j = await res.json(); } catch(e) {}
@@ -572,7 +590,7 @@ function demoTask(){
 }
 let STORE = loadStore();
 let S = STORE.tasks.find(t => t.id === STORE.cur) || freshState();
-const ui = {home:true, busy:false, busyText:"", modal:null, drawer:null, toast:null, dlNs:undefined};
+const ui = {lang:(() => { try { return localStorage.getItem("mystory-lang") === "en" ? "en" : "ko"; } catch(e) { return "ko"; } })(), home:true, busy:false, busyText:"", modal:null, drawer:null, toast:null, dlNs:undefined};
 
 function loadStore(){
   let st = null;
@@ -590,6 +608,17 @@ function save(){
   S.updated = Date.now(); STORE.cur = S.id;
   try { localStorage.setItem(CONFIG.STORAGE_KEY + "-tasks", JSON.stringify(STORE)); } catch(e){}
 }
+const DEGREES = ["학부 연구생", "석사 과정", "석사 졸업", "박사 과정", "박사 졸업", "기타"];
+function prof(){ return STORE.profile || {}; }
+function profInitial(){ const n = (prof().name || "").trim(); return n ? n[0].toUpperCase() : "👤"; }
+function profSub(){ const p = prof(); return [p.school, p.degree].filter(Boolean).join(" · "); }
+function profContext(){
+  const p = prof(); if (!p.name && !p.major && !p.degree && !p.field) return null;
+  return {degree:p.degree || "", major:p.major || "", field:p.field || "", interest:p.interest || ""};   // name/school are not sent to the AI
+}
+function saveStore(){ try { localStorage.setItem(CONFIG.STORAGE_KEY + "-tasks", JSON.stringify(STORE)); } catch(e){} }
+function isEmptyTask(t){ return !t.demo && !t.job.title && !t.job.jd && !t.sources.length && !t.exps.length; }
+function cleanEmptyTasks(){ const n = STORE.tasks.length; STORE.tasks = STORE.tasks.filter(t => !isEmptyTask(t)); if (STORE.tasks.length !== n) { if (!STORE.tasks.includes(S)) STORE.cur = null; saveStore(); } }
 function taskName(t){ return t.name || (t.job.title ? t.job.title + " 지원" : "새 지원 작업"); }
 function taskStatus(t){
   const v = t.view;
@@ -615,7 +644,9 @@ const labelTag = s => { const l = LABEL[s.label] || LABEL.unverified; return `<s
 const STR = {strong:["강한 연결","t-strong"], weak:["약한 연결","t-weak"], none:["연결 없음","t-none"]};
 function toast(t){ ui.toast = t; renderLayer(); clearTimeout(toast._t); toast._t = setTimeout(() => { ui.toast = null; renderLayer(); }, 2600); }
 function go(view){
-  if (view === "start") { ui.home = true; render(); window.scrollTo(0, 0); return; }
+  if (view === "profile") { ui.page = "profile"; render(); window.scrollTo(0, 0); return; }
+  ui.page = null;
+  if (view === "start") { ui.home = true; cleanEmptyTasks(); render(); window.scrollTo(0, 0); return; }
   ui.home = false; S.view = view; S.started = true; logEv("view"); save(); render(); window.scrollTo(0, 0);
 }
 function pendingSents(card){ return ["T","A","R"].flatMap(p => card[p].map(x => ({...x, part:p}))).filter(x => !x.ex && x.label === "unverified" && x.ref.type === "answer"); }
@@ -637,6 +668,186 @@ async function runAI(task, input, busyText){
   } finally { ui.busy = false; render(); }
 }
 
+/* ============================ LANGUAGE (Korean / English) ============================
+   The app is written in Korean. In English mode, every UI text is translated after drawing:
+   exact matches from EN, patterns from EN_RULES, and " · " / " / " / ", " separated parts.
+   User content (answers, job postings, papers) is never in these lists, so it stays as typed. */
+const EN = {
+  /* navigation & common */
+  "나의 지원 작업":"My applications","목표 직무":"Target job","연구 자료":"Research materials","AI 인터뷰":"AI interview","경험 카드":"Experience cards","직무 연결":"Job matching","보고서":"Report","데이터 관리":"Data management",
+  "자동 저장됨":"Auto-saved","작업 목록":"Task list","프로필":"Profile","프로필을 입력해 주세요":"Add your profile","이전":"Back","다음":"Next","취소":"Cancel","닫기":"Close","닫기 ✕":"Close ✕","저장":"Save","확인":"OK","수정":"Edit","삭제":"Delete","제외":"Exclude","다시 포함":"Include again","추가":"Add","추가 →":"Add →","선택":"optional","선택하세요":"Select","필수":"required","제거":"Remove","돌아가기":"Back","관리 →":"Manage →","상세 →":"Details →","접기":"Collapse","목록으로":"Back to list","이어하기":"Continue","새로 시작":"Start new","새 지원 작업":"New application","진행 중인 작업":"In progress","작업 삭제":"Delete task",
+  "연구 경험을 나의 이야기로":"Turn your research into your story","지원 직무에 맞는 경험을 함께 정리해 보세요.":"Let's organize the experiences that fit the job you're applying for.","직무를 정하고 연구 경험을 연결합니다.":"Choose a job and connect your research experience.","작업을 왼쪽으로 밀거나 휴지통을 눌러 삭제할 수 있어요.":"Swipe a task left or tap the trash icon to delete it.",
+  "목표 직무 입력 중":"Entering target job","연구 자료 등록 중":"Adding research materials","AI 인터뷰 진행 중":"AI interview in progress","경험 카드 검토 중":"Reviewing experience cards","직무 연결 중":"Matching to the job","보고서 확인 중":"Reviewing report",
+  /* labels */
+  "논문 근거":"From paper","사용자 확인":"Confirmed by you","확인 필요":"Needs check","연구팀 결과":"Team result","강한 연결":"Strong match","약한 연결":"Weak match","연결 없음":"No match","거절됨":"Rejected","높음":"High","보통":"Medium","보완 필요":"Needs work","검토 완료":"Reviewed","검토 필요":"Needs review","수정 후 재검토":"Edited, review again","우선 추천":"Top pick",
+  "상황":"Situation","과제":"Task","행동":"Action","결과":"Result","직무 관련성":"Job relevance","개인 기여":"Personal contribution","근거":"Evidence","구체성":"Specificity","차별성":"Distinctiveness",
+  "논문":"Paper","GitHub":"GitHub","직접 입력":"Manual entry","분석 완료":"Analyzed","분석 실패":"Analysis failed","등록":"Added","동의함":"Consented","동의 철회됨":"Consent withdrawn","원문 삭제됨":"Original deleted","공개 저장소 문서":"Public repository document",
+  /* profile */
+  "내 프로필":"My profile","한 번 입력하면 모든 지원 작업에 사용돼요. 보고서에 표시되고, AI 인터뷰가 내 학위 과정과 연구 분야에 맞게 질문해요.":"Enter it once and it's used for every application. It appears on your report, and the AI interview adjusts its questions to your degree and research field.",
+  "이름":"Name","학교":"School","전공":"Major","학위 과정":"Degree","연구 분야":"Research field","관심 직무":"Jobs of interest","키워드를 쉼표로 구분":"comma-separated keywords",
+  "학부 연구생":"Undergraduate researcher","석사 과정":"Master's student","석사 졸업":"Master's graduate","박사 과정":"PhD student","박사 졸업":"PhD graduate","기타":"Other",
+  "이름과 학교는 보고서에만 표시되고 AI에는 보내지 않아요. 학위 과정·전공·연구 분야만 질문을 맞추는 데 사용해요. 모든 내용은 이 브라우저에만 저장돼요.":"Your name and school appear only on the report and are never sent to the AI. Only degree, major and research field are used to tailor questions. Everything is saved only in this browser.",
+  "프로필을 저장했어요":"Profile saved","다음 AI 인터뷰부터 반영돼요.":"It will be used from your next AI interview.",
+  "@예: 김연구":"e.g. Jane Kim","@예: 고려대학교":"e.g. Korea University","@예: 인공지능학과":"e.g. Artificial Intelligence","@예: 컴퓨터 비전, 이미지 분류, 모델 평가":"e.g. computer vision, image classification, model evaluation","@예: 비전 AI R&D, 머신러닝 엔지니어":"e.g. vision AI R&D, ML engineer",
+  /* step 1 */
+  "어떤 직무에 지원하시나요?":"Which job are you applying for?","채용공고에서 필요한 역량을 먼저 확인해요. 직무명은 필수, 회사명은 선택이에요.":"First we check the competencies the job posting asks for. Job title is required; company is optional.",
+  "지원 직무":"Job title","회사명":"Company","채용공고 링크":"Job posting link","선택 · 링크로 공고 내용을 불러올 수 있어요":"optional · load the posting from a link","공고 불러오기":"Load posting","채용공고 붙여넣기":"Paste the job posting","담당 업무·자격 요건 부분을 붙여넣어 주세요":"paste the responsibilities and requirements",
+  "@예: 영상 AI R&D 연구원":"e.g. Vision AI R&D Researcher","@예: 넥스트비전":"e.g. NextVision","@https://… (사람인, 원티드, 회사 채용 페이지 등)":"https://… (Saramin, Wanted, company career page, etc.)","@채용공고 본문을 붙여넣어 주세요.":"Paste the job posting text.",
+  "입력 내용의 AI 처리 안내를 확인하고 동의합니다.":"I have read how my input is processed by AI and I agree.","안내 보기":"View notice","요구 역량 분석":"Analyze required competencies",
+  "이 역량을 기준으로 정리할게요":"We'll organize around these competencies","채용공고의 문구와 맞는지 확인하고, 표현을 수정하거나 맞지 않는 역량은 제외해 주세요.":"Check that they match the posting's wording. Edit them, or exclude any that don't fit.","@빠진 역량 직접 추가":"Add a missing competency","이전 (공고 수정)":"Back (edit posting)","확인 후 자료 등록":"Confirm and add materials","(직접 추가한 역량)":"(added by you)",
+  "(공고에서 직접 찾지 못했어요 — 확인이 필요해요)":"(Not found word-for-word in the posting — please check)",
+  "링크에서 공고 내용을 불러왔어요. 메뉴나 광고처럼 필요 없는 부분은 지워 주세요.":"Loaded the posting from the link. Please delete unrelated parts such as menus or ads.","http:// 또는 https://로 시작하는 공고 링크를 입력해 주세요.":"Enter a posting link that starts with http:// or https://.",
+  "데모 모드에서는 링크를 저장만 해요. 배포된 사이트에서는 공고 내용을 자동으로 불러와요. 지금은 공고 내용을 붙여넣어 주세요.":"In demo mode the link is only saved. On the deployed site the posting is loaded automatically. For now, please paste the posting.",
+  "붙여넣은 공고 내용을 바꿀까요?":"Replace the pasted posting?","링크에서 불러온 내용으로 지금 입력된 채용공고를 바꿔요.":"The current posting text will be replaced with the content loaded from the link.","바꾸기":"Replace","채용공고를 불러오고 있어요…":"Loading the job posting…",
+  "공고 내용을 직접 복사해 붙여넣어 주세요. 링크는 보고서에 함께 저장돼요.":"Please copy and paste the posting yourself. The link is still saved with the report.","공고를 불러오지 못했어요.":"Could not load the posting.",
+  "이 사이트는 자동으로 불러오는 것을 막고 있어요":"This site blocks automatic loading.","이 페이지에서 공고 내용을 거의 찾지 못했어요. 로그인이 필요하거나 내용을 나중에 불러오는 사이트일 수 있어요.":"Almost no posting text was found on this page. The site may need a login or load its content later.","사이트에 연결하지 못했어요":"Could not connect to the site.","사이트 주소를 찾을 수 없어요":"Site address not found.","이 링크는 사용할 수 없어요":"This link can't be used.","사이트 응답이 너무 느려요":"The site responded too slowly.",
+  "지원 직무를 입력해 주세요.":"Please enter the job title.","채용공고 내용을 조금 더 붙여넣어 주세요.":"Please paste a bit more of the job posting.","역량을 하나 이상 남겨 주세요.":"Keep at least one competency.","직무가 바뀌어 직무 연결과 추천을 다시 검토해야 해요.":"The job changed, so job matching and recommendations need another review.",
+  /* AI notice */
+  "AI 처리 안내":"How AI processing works","전달 내용":"What is sent","처리 목적":"Purpose","처리업체":"Processor","보관·삭제":"Retention & deletion","채용공고, 문서 발췌, 인터뷰 답변":"Job posting, document excerpts, interview answers","요구 역량 추출, 연구 내용 정리, 후속 질문과 경험 카드 생성":"Extracting competencies, summarizing research, generating follow-up questions and experience cards",
+  "데이터 관리에서 언제든 동의 철회와 삭제를 할 수 있어요.":"You can withdraw consent or delete data any time in Data management.","현재 데모 모드예요. 입력 내용은 외부로 전송되지 않아요.":"This is demo mode. Nothing you enter is sent outside.","고려대학교 FactChat(마인드로직) API 게이트웨이를 통해 AI 모델로 전송돼요. My Story 서버는 내용을 따로 저장하지 않아요.":"Sent to an AI model through Korea University's FactChat (Mindlogic) API gateway. The My Story server does not store your content.",
+  /* step 2 */
+  "나의 연구를 알려 주세요":"Tell us about your research","논문이나 공개 저장소를 추가하거나, 자료 없이 경험을 직접 적을 수 있어요.":"Add a paper or public repository, or write your experience without materials.","1 · 논문 PDF":"1 · Paper PDF","파일을 끌어 놓거나":"Drag a file here or","파일 선택":"Choose file","텍스트가 있는 PDF · 최대 20MB · 공유 권한이 있는 자료만":"Text-based PDF · up to 20 MB · only materials you may share","읽는 중…":"Reading…",
+  "2 · 공개 GitHub 저장소":"2 · Public GitHub repository","공개 README·문서만 사용해요. 프로토타입에서는 저장소를 직접 불러오지 않으니, README 내용을 아래에 붙여넣어 주세요.":"Only public README files and docs are used. The prototype does not fetch repositories, so paste the README below.","@README 또는 실험 문서 내용 붙여넣기 (선택)":"Paste the README or experiment notes (optional)",
+  "논문이나 공개 자료가 없나요?":"No paper or public material?","문제·역할·행동을 직접 적고 인터뷰를 시작할 수 있어요.":"Write the problem, your role and actions, and start the interview.","3 · 직접 경험 입력 →":"3 · Enter experience manually →","처리 안내 확인":"Review processing notice",
+  "선택한 자료를 분석할까요?":"Analyze the selected material?","선택 자료":"Selected material","연구 내용 추출 및 후속 질문 생성":"Extract research content and generate follow-up questions","문서 발췌, 채용공고, 입력한 답변":"Document excerpts, job posting, your answers","처리업체 · 보관 · 삭제 안내 보기 →":"Processor · retention · deletion details →","공유·처리 권한이 있는 자료이며, 안내 내용을 확인했습니다.":"I have the right to share and process this material, and I've read the notice.","분석 시작":"Start analysis",
+  "자료를 분석하지 못했어요":"Couldn't analyze the material","이 파일의 텍스트를 읽을 수 없어요":"Can't read the text in this file","글자가 거의 없는 PDF예요. 스캔본(이미지)인지 확인하거나, 경험을 직접 입력해 주세요.":"This PDF has almost no text. Check whether it's a scanned image, or enter your experience manually.","스캔본·암호화·손상 여부를 확인하거나, 경험을 직접 입력해 주세요.":"Check whether it's scanned, encrypted or damaged, or enter your experience manually.",
+  "분석이 끝난 것처럼 결과를 만들지 않아요. 아래에서 다음 행동을 선택해 주세요.":"We don't make up results as if the analysis worked. Choose what to do next below.","다른 파일 선택":"Choose another file","직접 경험 입력":"Enter manually","PDF 파일만 올릴 수 있어요":"Only PDF files can be uploaded","논문 PDF를 선택하거나 경험을 직접 입력해 주세요.":"Choose a paper PDF or enter your experience manually.","파일이 너무 커요 (최대 20MB)":"File too large (max 20 MB)","용량을 줄인 파일을 올리거나 경험을 직접 입력해 주세요.":"Upload a smaller file or enter your experience manually.","PDF를 읽는 도구를 불러오지 못했어요":"Couldn't load the PDF reader","인터넷 연결을 확인하고 새로고침하거나, 경험을 직접 입력해 주세요.":"Check your internet connection and refresh, or enter your experience manually.","암호가 걸린 PDF예요":"This PDF is password-protected","암호를 해제한 파일을 올리거나 경험을 직접 입력해 주세요.":"Upload an unlocked file or enter your experience manually.","이 파일을 열지 못했어요":"Couldn't open this file","손상되었거나 지원하지 않는 형식일 수 있어요. 다른 파일을 올리거나 경험을 직접 입력해 주세요.":"It may be damaged or in an unsupported format. Upload another file or enter your experience manually.",
+  "공개 GitHub 저장소 주소를 입력해 주세요 (https://github.com/사용자/저장소).":"Enter a public GitHub repository address (https://github.com/user/repo).",
+  "자료 없이도 시작할 수 있어요":"You can start without materials","연구 전체보다":"Focus on","을 중심으로 적어 주세요. 직접 입력한 내용은 “확인 필요”로 표시돼요.":" rather than the whole project. Manually entered content is marked “Needs check”.","본인이 맡은 일":"what you did yourself",
+  "1 · 연구 주제·해결하려던 문제":"1 · Research topic / problem you tried to solve","2 · 나의 역할과 수행한 행동":"2 · Your role and actions","3 · 결과·확인하고 싶은 내용":"3 · Results / what you want to check","모르는 수치는 적지 않아도 돼요":"skip numbers you don't know","저장 후 인터뷰":"Save and start interview",
+  "@예: 표면 결함 영상 분류 모델의 비교 평가":"e.g. Comparative evaluation of surface-defect image classifiers","@예: 평가 코드를 작성하고 데이터 분할과 지표를 점검했습니다.":"e.g. I wrote the evaluation code and checked the data splits and metrics.","@예: 팀 실험 결과와 개인 기여를 구분해서 정리하고 싶습니다.":"e.g. I want to separate team results from my own contribution.",
+  "연구 주제와 나의 역할을 입력해 주세요.":"Please enter the research topic and your role.","AI 처리 안내에 동의해 주세요.":"Please agree to the AI processing notice.",
+  "이 연구에서 이야기를 시작해 볼까요?":"Shall we start your story from this research?","추출한 내용을 확인해 주세요. 개인의 역할은 다음 단계 인터뷰에서 구체화해요.":"Check what was extracted. Your personal role is clarified in the next step, the interview.","자료에서 찾은 결과":"Results found in the material","원문 보기":"View original","내 역할 인터뷰 시작":"Start interview about my role","수치로 된 결과를 찾지 못했어요.":"No numeric results found.",
+  "자료에 있는 결과는 연구팀의 결과예요. 본인의 역할과 기여는 인터뷰에서 따로 확인합니다.":"Results in the material belong to the research team. Your own role and contribution are checked in the interview.","자료에서 수치로 된 결과를 찾지 못했어요. 결과는 인터뷰에서 확인할게요.":"No numeric results found in the material. Results will be checked in the interview.","직접 입력한 내용은 “확인 필요”로 표시되고, 인터뷰에서 구체화해요.":"Manually entered content is marked “Needs check” and clarified in the interview.",
+  "논문 원문":"Paper original","이 페이지 전체 보기":"View the whole page","이 수치는 연구팀의 결과예요. 본인의 기여는 인터뷰에서 확인해요.":"This number is a team result. Your contribution is checked in the interview.",
+  /* step 3 */
+  "관련 연구 자료 보기":"View related material","관련 연구 자료":"Related material","자료의 결과는 연구팀의 결과예요. 본인의 기여는 인터뷰 답변으로 확인해요.":"Results in the material belong to the team. Your contribution is confirmed by your answers.",
+  "@답변을 입력하세요… (Enter 전송 · Shift+Enter 줄바꿈)":"Type your answer… (Enter to send · Shift+Enter for a new line)","전송":"Send","모르겠어요":"I don't know","AI가 다음 질문을 준비하고 있어요…":"The AI is preparing the next question…","답변 요약 보기 →":"View answer summary →","3개 이상 답변하면 요약을 볼 수 있어요.":"Answer 3 or more questions to see the summary.","질문을 모두 마쳤어요. 답변 요약에서 내용을 확인해 주세요.":"All questions are done. Check your answers in the summary.",
+  "개인 역할":"Personal role","판단 기준":"Decision criteria","실험·검증":"Experiments & validation","직무 연결 ":"Job link","어려움·실패":"Difficulties & failures","협업":"Collaboration","구체화":"Follow-up","추가 내용":"More","정리":"Wrap-up",
+  "그 과정에서 방법이나 실험 조건을 정할 때 어떤 기준으로 판단했나요? 다른 선택지와 비교했다면 그 이유도 알려 주세요.":"How did you decide on methods or experimental conditions? If you compared alternatives, tell us why you chose this one.","결과가 맞는지 어떻게 확인했나요? 직접 설계하거나 측정한 실험이 있다면 알려 주세요.":"How did you check that the results were right? Tell us about any experiments you designed or measured yourself.","진행 중 예상대로 되지 않았던 순간이 있었나요? 그때 무엇을 바꾸거나 새로 시도했나요?":"Was there a moment when things didn't go as expected? What did you change or try?","팀원이나 지도교수와는 어떻게 역할을 나누고 소통했나요?":"How did you split roles and communicate with teammates or your advisor?",
+  "본인의 작업으로 달라진 점이 있다면 무엇인가요? 정확한 수치를 모르면 \"모르겠어요\"를 눌러도 괜찮아요.":"What changed because of your work? If you don't know exact numbers, it's fine to press \"I don't know\".","조금 더 구체적으로 설명해 줄 수 있을까요? 어떤 도구나 데이터로, 어떤 순서로 했는지 알려 주세요.":"Could you be a bit more specific? Tell us which tools or data you used and in what order.","더 이야기하고 싶은 경험이나 바로잡고 싶은 내용이 있다면 자유롭게 적어 주세요.":"Is there anything else you want to add or correct? Feel free to write it here.","충분히 들었어요. 답변 요약을 확인하고 경험 카드를 만들어 보세요.":"Thank you, that's enough. Check the answer summary and create your experience card.",
+  "⚡ 예시 답변 채우기":"⚡ Fill example answer","⚡ 예시 답변으로 끝까지 진행":"⚡ Answer everything with examples","⚡ 예시로 채우기":"⚡ Fill with example","⚡ 예시 저장소 채우기":"⚡ Fill example repository","⚡ 예시 논문 사용 (defect_study.pdf)":"⚡ Use example paper (defect_study.pdf)","⚡ 테스트":"⚡ Test",
+  "답변을 입력하거나 “모르겠어요”를 눌러 주세요.":"Type an answer or press “I don't know”.",
+  "이런 경험을 들려주셨어요":"Here's what you told us","추가하고 싶은 내용이 있으면 인터뷰로 돌아갈 수 있어요.":"You can go back to the interview to add more.","본인 행동":"Your actions","추가 정리":"Other notes","없음":"None","남은 확인":"Still to check","결과가 불명확하면 수치를 임의로 채우지 않고 보완 표시를 남겨요.":"If a result is unclear, we don't fill in numbers; we mark it to be completed.","답변 더하기":"Add more answers","경험 카드 만들기":"Create experience card","경험 카드 다시 만들기":"Recreate experience card","다시 만들면 기존 카드의 수정 내용이 새 카드로 바뀌어요.":"Recreating replaces your edits with a new card.","요약이 없어요.":"No summary.","연구팀 결과 중 본인 기여에 따른 변화 폭":"How much of the team result came from your contribution","본인이 직접 맡은 역할":"The role you personally took",
+  "답변을 정리하고 있어요…":"Summarizing your answers…","STAR 경험 카드를 만들고 있어요…":"Creating your STAR experience card…","AI가 정리하고 있어요…":"The AI is working on it…","채용공고에서 요구 역량을 찾고 있어요…":"Finding required competencies in the posting…","직무 역량과 경험을 연결하고 있어요…":"Matching your experience to the job…","소재를 비교하고 있어요…":"Comparing your stories…",
+  /* step 4 */
+  "나의 연구 경험 카드":"My research experience cards","내용과 개인 역할을 확인한 뒤 직무와 연결해요. 검토를 완료한 카드가 있어야 다음 단계로 갈 수 있어요.":"Check the content and your role, then connect it to the job. You need at least one reviewed card to continue.","검토하기":"Review","다른 연구 경험도 추가할 수 있어요.":"You can add other research experiences too.","＋ 경험 추가":"＋ Add experience","직무 연결하기":"Match to job",
+  "각 문장을 선택하면 출처와 확인 상태를 볼 수 있어요. 본인 역할 문장은 직접 확인해 주세요.":"Select a sentence to see its source and status. Please confirm the sentences about your own role.","인터뷰 답변에서 만든 문장":"Sentences from your interview answers","가 아직 확인 전이에요.":" still need checking.","모두 확인":"Confirm all","인터뷰 답변에서 만든 문장을 모두 확인했어요.":"All sentences from your interview answers are confirmed.",
+  "아직 내용이 없어요 — 보완 필요":"Nothing here yet — needs work","보완 항목":"To complete","왼쪽에서 문장을 선택하세요.":"Select a sentence on the left.","자료에서 확인됨":"confirmed in the material","본인이 확인한 내 역할":"your role, confirmed by you","아직 확인 전":"not yet confirmed","상태":"Status","출처":"Source",
+  "연구팀의 결과예요. 출처가 있어도 개인 수행으로 자동 판단하지 않아요.":"This is a team result. Even with a source, it isn't counted as your personal work.","맞아요, 확인":"Yes, confirm","확인했어요. 다음 문장으로 넘어갈게요.":"Confirmed. Moving to the next sentence.","모든 문장을 확인했어요.":"All sentences are confirmed.",
+  "나의 역할을 정확히 적어 주세요":"Describe your role accurately","내가 직접 한 일이 드러나도록 고쳐 주세요. 저장하면":"Rewrite it so your own work is clear. When you save, it's marked","으로 표시돼요.":".",
+  "이 문장들을 한 번에 확인할까요?":"Confirm these sentences at once?","내가 하지 않았거나 고쳐야 할 문장은 체크를 해제하세요.":"Uncheck any sentence you didn't do or need to fix.","체크된 문장은 내가 직접 한 일로":"Checked sentences are marked as your own work:","표시돼요.":"","선택한 문장 확인":"Confirm selected",
+  "확인하지 않은 문장이 있어요":"Some sentences aren't confirmed","돌아가서 확인":"Go back and check","그대로 완료":"Finish anyway","모두 확인 후 완료":"Confirm all and finish","검토를 완료했어요":"Review finished","검토를 완료했어요.":"Review finished.","확인한 문장이 직무 연결과 추천에 반영돼요.":"Confirmed sentences are used for job matching and recommendations.","“사용자 확인”으로 바뀌었고, 직무 연결과 추천에 반영돼요.":"They are now “Confirmed by you” and used for matching and recommendations.",
+  "본인의 구체적인 행동이 아직 없어요":"No concrete personal actions yet","본인 작업으로 인한 결과(수치·변화)가 확인되지 않았어요":"Results of your own work (numbers or changes) aren't confirmed yet","방법을 선택한 판단 기준":"Why you chose the method","근거가 확인되지 않은 수치가 들어간 문장은 제외했어요":"Sentences with numbers you didn't mention were removed",
+  /* step 5 */
+  "이 경험은 직무와 어떻게 연결될까요?":"How does this experience match the job?","채용공고의 요구와 내가 한 행동을 나란히 확인하고, 맞지 않는 연결은 거절해 주세요.":"Compare the posting's requirements with what you did, and reject links that don't fit.","요구 역량":"Required competency","공고 문구":"Posting wording","나의 행동":"Your action","연결":"Link","추천 소재 비교":"Compare stories",
+  "이 연결이 나의 경험과 맞나요?":"Does this link fit your experience?","연결된 표현":"Linked sentence","판단":"Assessment","연결 거절":"Reject link","연결 확인":"Confirm link","인터뷰에서 보완":"Add in interview",
+  "이 역량을 보여주는 본인 행동을 찾지 못했어요. 인터뷰에서 보완하거나 다른 경험을 추가해 보세요.":"No personal action shows this competency yet. Add it in the interview or add another experience.","연구팀 결과는 개인 역량의 근거가 되지 않아요.":"Team results don't count as evidence of personal skills.","단, 이 문장은 아직 사용자 확인 전이에요.":"Note: you haven't confirmed this sentence yet.",
+  "어떤 경험을 이야기할까요?":"Which experience should you tell?","직무 관련성과 개인 역할을 바탕으로 소재를 비교했어요. 하나 이상 선택해 주세요.":"Stories were compared by job relevance and your personal role. Select at least one.","추천 이유 자세히":"Why recommended","점수 하나 대신 기준별 강점과 보완점을 보여드려요. 확인되지 않은 사업적 성과는 성과로 표시하지 않아요.":"Instead of a single score, we show strengths and gaps per criterion. Unconfirmed business impact is never shown as an achievement.","이 소재로 보고서":"Create report with this",
+  "직무와의 연결과 본인 역할이 잘 드러나는 소재예요.":"Shows a clear job link and your own role.","좋은 소재지만 보완하면 더 강해질 수 있어요.":"A good story that gets stronger with a bit more detail.","근거와 본인 행동을 더 보완해야 하는 소재예요.":"Needs more evidence and personal actions.",
+  "직무와 약하게 연결돼요. 연결 근거를 보완하면 좋아요.":"Weak link to the job. Add more supporting detail.","직무 역량과 연결된 행동이 아직 없어요.":"No action linked to a job competency yet.","본인 행동 문장을 아직 확인하지 않았어요. 경험 카드에서 확인해 주세요.":"You haven't confirmed your action sentences yet. Confirm them in the experience card.","팀 결과는 자료(논문 등)에, 개인 행동은 인터뷰 답변에 연결돼요.":"Team results link to the material (e.g. paper); your actions link to your answers.","자료 근거 없이 본인 진술로만 구성돼 있어요.":"Based only on your own statements, without material.","구체적인 조건·수치가 포함돼 있어요.":"Includes concrete conditions and numbers.","도구, 조건, 수치 등 구체적인 내용을 더하면 좋아요.":"Add specifics such as tools, conditions or numbers.","단순 참여보다 본인의 판단 과정을 보여줄 수 있어요.":"Shows your own reasoning, not just participation.","왜 그렇게 했는지(판단 기준)를 더하면 차별성이 커져요.":"Explaining why you did it (your criteria) makes it stand out.",
+  /* step 6 */
+  "지원할 이야기가 정리됐어요":"Your application story is ready","선택한 경험과 출처를 마지막으로 확인하세요. 수정은 경험 카드에서 하면 연결·추천에도 반영돼요.":"Do a final check of the selected experiences and sources. Edit in the experience card so matching and recommendations update too.","선택 문장 원본 편집":"Edit the original sentences","텍스트 복사":"Copy text","검토 후 다운로드":"Download after review",
+  "라벨 안내 — 논문 근거: 자료에서 확인 / 사용자 확인: 본인이 확인한 역할 / 확인 필요: 아직 확인 전. 연구팀 결과는 개인 성과로 표현하지 마세요.":"Labels — From paper: confirmed in the material / Confirmed by you: role you confirmed / Needs check: not confirmed yet. Don't present team results as personal achievements.",
+  "직무 연결":"Job matching","추천 이유":"Why recommended","연결된 역량 없음":"No linked competencies","(보완 필요)":"(needs work)","추가로 확인할 내용":"Still to check","연구 경험 보고서":"Research experience report","채용공고:":"Job posting:",
+  "사용해 보신 소감을 알려 주세요":"Tell us what you think","설문에 아래 세션 ID를 함께 적어 주시면 분석에 큰 도움이 돼요. 세션 ID:":"Please include this session ID in the survey; it helps our analysis a lot. Session ID:","(피드백 설문 링크가 곧 추가될 예정이에요)":"(The feedback survey link will be added soon)","피드백 설문 열기 ↗":"Open feedback survey ↗",
+  "보고서 내용을 복사했어요.":"Report copied.","보고서 파일을 준비했어요. 브라우저에서 열어 PDF로 저장할 수도 있어요.":"Report file ready. You can open it in a browser and save it as PDF.","파일 생성에 실패했어요":"Couldn't create the file","검토한 보고서는 그대로 남아 있어요. 다시 시도하거나 텍스트 복사를 이용해 주세요.":"Your reviewed report is still here. Try again or use Copy text.","다시 다운로드":"Download again","아래 내용을 직접 복사해 주세요":"Please copy the text below",
+  /* data management */
+  "내 연구 자료를 관리하세요":"Manage your research materials","사용 중인 자료, 보관 설정과 AI 처리 동의를 한곳에서 확인합니다.":"See your materials, retention settings and AI consent in one place.","인터뷰와 경험 카드":"Interviews & experience cards","자료별 보관 설정 →":"Retention per material →","자료별 보관 설정":"Retention per material","작업 전체 삭제":"Delete whole task","등록된 연구 자료가 없어요":"No research materials yet","연구 자료 단계에서 논문·저장소를 추가하거나 직접 입력할 수 있어요.":"Add a paper or repository, or enter manually, in the Research materials step.",
+  "파일":"File","저장소":"Repository","내용":"Content","분석 상태":"Analysis","AI 처리":"AI processing","보관 기간":"Retention","자료 삭제":"Delete material","동의 철회":"Withdraw consent","다시 동의":"Consent again","아직 없음":"None yet",
+  "원문 자료를 언제까지 보관할지 정해요. 경험 카드와 보고서는 작업을 삭제할 때까지 유지돼요.":"Choose how long to keep the original material. Experience cards and reports stay until you delete the task.","작업을 삭제할 때까지":"Until the task is deleted","30일 후 자동 삭제":"Delete after 30 days","90일 후 자동 삭제":"Delete after 90 days","분석 후 원문 즉시 삭제":"Delete original right after analysis","설정 저장":"Save settings","보관 설정을 저장했어요":"Retention settings saved","설정한 기간이 지나면 원문 자료가 삭제돼요.":"The original is deleted after the period you set.",
+  "이 자료의 AI 처리를 중단할까요?":"Stop AI processing of this material?","앞으로 이 자료를 사용하는 외부 AI 분석과 질문 생성을 중단합니다. 기존 경험 카드와 보고서는 유지됩니다.":"External AI analysis and question generation using this material will stop. Existing cards and reports are kept.","자료까지 지우려면 데이터 관리에서 삭제를 선택하세요.":"To remove the material too, choose Delete in Data management.","AI 처리 동의를 철회했어요":"AI consent withdrawn","AI 처리에 다시 동의했어요":"AI consent given again",
+  "AI 처리 동의가 철회된 자료예요":"AI consent was withdrawn for this material","이 자료로는 새 질문을 만들 수 없어요. 계속하려면 AI 처리에 다시 동의해 주세요.":"New questions can't be made from this material. To continue, consent to AI processing again.","다시 동의하고 계속":"Consent again and continue",
+  "이 자료를 삭제할까요?":"Delete this material?","함께 삭제되는 내용":"Also deleted","삭제 요청":"Request deletion","삭제를 요청했어요":"Deletion requested","자료와 관련 내용을 삭제하고 있어요…":"Deleting the material and related content…","작업과 관련 자료를 삭제하고 있어요…":"Deleting the task and related materials…","삭제가 완료됐어요":"Deletion complete",
+  "이 작업을 삭제할까요?":"Delete this task?","연구 자료 · 인터뷰 답변 · 경험 카드":"Research materials · interview answers · experience cards","직무 연결 · 추천 결과 · 생성 보고서":"Job matching · recommendations · generated report","외부 처리업체의 삭제 범위 안내 보기 →":"See what external processors delete →","작업을 삭제했어요":"Task deleted","작업을 삭제했어요.":"Task deleted.","삭제했어요.":"Deleted.","동의 철회됨으로 바뀌었어요.":"Changed to consent withdrawn.",
+  /* common dialogs */
+  "변경한 내용을 저장할까요?":"Save your changes?","다른 메뉴로 이동하기 전에 변경 내용을 확인합니다.":"Check your changes before moving to another menu.","계속 편집":"Keep editing","버리고 이동":"Discard and leave","저장 후 이동":"Save and leave","작성 중인 답변":"the answer you're typing","직접 입력한 연구 경험":"your manually entered experience","수정 중인 역량":"the competency you're editing","수정 중인 연구 주제":"the research topic you're editing","붙여넣은 README 내용":"the pasted README",
+  "응답을 받지 못했어요":"No response received","입력한 내용은 저장되어 있어요. 같은 단계에서 다시 시작합니다.":"Your input is saved. We'll restart from the same step.","저장된 답변을 유지하고 같은 질문에서 다시 시작합니다.":"Your saved answers are kept and we restart from the same question.","답변 수정":"Edit answer","다시 시도":"Try again",
+  "세션을 다시 확인해 주세요":"Please check your session","자료 접근을 잠시 중단하고 작업 세션을 복구합니다.":"Access to materials is paused while we restore your session.","시작 화면":"Start screen","세션 복구":"Restore session","세션을 복구했어요":"Session restored","가장 최근에 저장된 내용으로 작업을 다시 열었어요.":"Reopened the task with the most recently saved content.","작업을 찾을 수 없어요":"Task not found","다른 창에서 이 작업이 변경되었어요.":"This task was changed in another window.","다른 창에서 이 작업이 삭제되었어요.":"This task was deleted in another window.","다른 창에서 이 작업이 삭제되었어요. 작업 목록으로 이동했어요.":"This task was deleted in another window. Moved to the task list.","다른 창에서 이 작업이 변경되었어요. 최신 내용으로 다시 불러와야 해요.":"This task was changed in another window. It needs to reload the latest content.",
+  "자료를 볼 수 없어요":"Material unavailable","삭제되었거나 접근할 수 없는 자료입니다.":"This material was deleted or can't be accessed.","내 작업으로 돌아가기":"Back to my task","자료가 삭제되어 원문을 열 수 없어요. 경험 카드에 정리된 내용은 그대로 남아 있어요.":"The material was deleted, so the original can't be opened. Your experience cards are unchanged.","보관 설정에 따라 원문이 삭제되었어요. 경험 카드와 보고서의 내용은 유지돼요.":"The original was deleted per your retention setting. Cards and reports are kept.","이 인터뷰에 연결된 자료가 삭제되었어요.":"The material for this interview was deleted.",
+  "참여 코드를 입력해 주세요":"Enter your access code","테스트 참여자에게 안내된 코드를 입력하면 AI 기능을 사용할 수 있어요.":"Enter the code you received as a test participant to use the AI features.","@참여 코드":"Access code","코드가 맞지 않아요. 다시 확인해 주세요.":"The code is incorrect. Please check it.","참여 코드가 필요해요":"An access code is needed","서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.":"Couldn't connect to the server. Check your internet connection.","서버에 연결하지 못했어요.":"Couldn't connect to the server.","AI 응답 형식이 올바르지 않아요":"The AI response format was invalid","AI 응답 시간이 초과됐어요":"The AI took too long to respond","AI 게이트웨이에 연결하지 못했어요":"Couldn't connect to the AI gateway",
+  /* test tools */
+  "테스트 도구":"Test tools","공통 안내 화면을 직접 확인할 수 있어요. 실제 사용자 테스트 전에는 CONFIG.TEST_FILL을 false로 바꿔 주세요.":"Preview the common notice screens here. Before real user tests, set CONFIG.TEST_FILL to false.","다음 AI 응답을 실패시키기":"Make the next AI response fail","→ 응답을 받지 못했어요":"→ No response received","세션 확인 화면 보기":"Show session check screen","→ 세션을 다시 확인해 주세요":"→ Please check your session","자료 접근 불가 화면 보기":"Show material-unavailable screen","→ 자료를 볼 수 없어요":"→ Material unavailable","“변경한 내용을 저장할까요?”는 답변·직접 입력을 작성하다가 다른 메뉴로 이동하면 나타나요.":"“Save your changes?” appears when you leave another menu while typing an answer or manual entry.","다음 AI 응답이 한 번 실패해요.":"The next AI response will fail once.","작업을 연 상태에서 확인할 수 있어요.":"Open a task to check this.","(테스트) 다른 창에서 이 작업이 변경되었어요.":"(Test) This task was changed in another window.","(테스트) 자료가 삭제되었거나 보관 기간이 지났어요.":"(Test) The material was deleted or its retention period ended.","응답 시간 초과 (테스트)":"Response timed out (test)",
+  /* competency names & mock tags */
+  "실험 설계":"Experiment design","평가·분석":"Evaluation & analysis","구현 역량":"Implementation","데이터 처리":"Data processing","연구 협업":"Research collaboration","문제 정의":"Problem definition","논문·문서화":"Papers & documentation","도메인 지식":"Domain knowledge","직무 핵심":"core job skills"
+};
+const KO_LANG_RULES = [];
+const EN_RULES = [
+  [/^(\d+)쪽 읽음$/, (m, n) => `${n} pages read`],
+  [/^(\d+)쪽$/, (m, n) => `${n} pages`],
+  [/^(\d+)개$/, (m, n) => n],
+  [/^(\d+)개에서 사용 중$/, (m, n) => `Used in ${n} card${n === "1" ? "" : "s"}`],
+  [/^답변 (\d+)개 · 경험 카드 (\d+)개( · 보고서 생성됨)?$/, (m, a, b, c) => `${a} answer${a === "1" ? "" : "s"} · ${b} card${b === "1" ? "" : "s"}${c ? " · report created" : ""}`],
+  [/^문장 (\d+)개 · 사용자 확인 (\d+)개 · 보완 항목 (\d+)개$/, (m, a, b, c) => `${a} sentences · ${b} confirmed · ${c} to complete`],
+  [/^문장 (\d+)개를 확인했어요$/, (m, n) => `${n} sentences confirmed`],
+  [/^본인이 확인한 행동 문장이 (\d+)개 있어요\.$/, (m, n) => `${n} action sentences confirmed by you.`],
+  [/^직무 역량 (\d+)개와 직접 연결돼요\.$/, (m, n) => `Directly linked to ${n} job competencies.`],
+  [/^행동·과제 문장 (\d+)개가 아직 “확인 필요” 상태예요\. 이 상태로 검토를 완료하면 보고서에도 “확인 필요”로 표시돼요\.$/, (m, n) => `${n} action/task sentences are still “Needs check”. If you finish now, they'll show as “Needs check” in the report too.`],
+  [/^(.+) · 답변 (\d+)개$/, (m, a, n) => `${a} · ${n} answers`],
+  [/^(.+)에서 내용을 확인하고 있어요…$/, (m, a) => `Checking the content of ${a}…`],
+  [/^(.+)와\(과\) 관련 인터뷰·경험 카드를 삭제했어요\.$/, (m, a) => `Deleted ${a} and its interviews and experience cards.`],
+  [/^(.+)은\(는\) 이제 AI 분석과 질문 생성에 사용되지 않아요\. 기존 경험 카드와 보고서는 그대로예요\.$/, (m, a) => `${a} will no longer be used for AI analysis or questions. Existing cards and reports stay.`],
+  [/^(.+)을\(를\) 다시 분석과 질문 생성에 사용할 수 있어요\.$/, (m, a) => `${a} can be used for analysis and questions again.`],
+  [/^“(.+)” 작업과 관련 내용을 모두 삭제했어요\.$/, (m, a) => `Deleted “${a}” and all related content.`],
+  [/^“(.+)” 작업을 삭제했어요\. 이미 내려받은 파일은 기기에서 따로 관리해 주세요\.$/, (m, a) => `Deleted “${a}”. Files you already downloaded stay on your device.`],
+  [/^p\.(\d+) · 연구팀 결과$/, (m, n) => `p.${n} · Team result`],
+  [/^논문 p\.(\d+)$/, (m, n) => `Paper p.${n}`],
+  [/^등록된 자료: (.+) · 새 자료를 추가하면 새 경험 카드를 만들 수 있어요\.$/, (m, a) => `Added: ${a} · Add new material to make another experience card.`],
+  [/^변경된 내용: (.+)$/, (m, a) => `Changed: ${tr(a)}`],
+  [/^오류 정보: (.+)$/, (m, a) => `Error: ${tr(a).replace(/\((\d+)자\)/, "($1 chars)")}`],
+  [/^지원자: (.+)$/, (m, a) => `Applicant: ${a}`],
+  [/^출처: (.+)$/, (m, a) => `Sources: ${a.split(" / ").map(tr).join(" / ")}`],
+  [/^(.+) 지원을 위한 연구 경험 정리$/, (m, a) => `Research experience for ${a}`],
+  [/^선택한 문장 · (.+)$/, (m, a) => `Selected sentence · ${tr(a)}`],
+  [/^인터뷰 답변 · (.+)$/, (m, a) => `Interview answer · ${tr(a)}`],
+  [/^(직무 관련성|개인 기여|근거|구체성|차별성) (높음|보통|보완 필요)$/, (m, a, b) => `${EN[a]} ${EN[b]}`],
+  [/^(.+) \((강한 연결|약한 연결)\)$/, (m, a, b) => `${tr(a)} (${EN[b]})`],
+  [/^(.+) — 아직 확인되지 않음$/, (m, a) => `${tr(a)} — not confirmed yet`],
+  [/^이 자료로 진행한 인터뷰 답변( · 경험 카드 (\d+)개)?$/, (m, a, n) => `Interview answers from this material${n ? ` · ${n} experience card${n === "1" ? "" : "s"}` : ""}`],
+  [/^"(.+)" 연구에서 본인이 직접 맡아서 수행한 부분은 무엇인가요\? 팀 전체가 한 일과 구분해서 알려 주세요\.$/, (m, a) => `In the "${a}" research, which parts did you do yourself? Please separate them from what the whole team did.`],
+  [/^자료에는 "(.+)"라는 결과가 있어요\. 이 결과를 얻거나 확인하는 과정에서 본인이 직접 설계·측정·검증한 것은 무엇인가요\?$/, (m, a) => `The material reports "${a}". What did you personally design, measure or validate to get or check this result?`],
+  [/^지원하는 직무에서는 "(.+)" 역량을 요구해요\. 이 연구에서 그 역량을 보여줄 수 있는 구체적인 행동이 있었나요\?$/, (m, a) => `The job asks for "${tr(a)}". What did you do in this research that shows this skill?`],
+  [/^"(.+)" 역량과 관련해서 보여줄 수 있는 행동도 있었나요\? 없다면 "모르겠어요"를 눌러 주세요\.$/, (m, a) => `Did you also do something that shows "${tr(a)}"? If not, press "I don't know".`],
+  [/^공고의 "(.+)" 요구와 본인 행동 "(.+)"이\(가\) 직접 연결돼요\.( 단, 이 문장은 아직 사용자 확인 전이에요\.)?$/, (m, a, b, c) => `The posting's "${a}" directly matches your action "${b}".${c ? " Note: you haven't confirmed this sentence yet." : ""}`],
+  [/^관련은 있지만 이 행동이 "(.+)" 역량을 충분히 보여주는지 추가 확인이 필요해요\.( 연구팀 결과는 개인 역량의 근거가 되지 않아요\.)?$/, (m, a, c) => `Related, but it's unclear whether this action fully shows "${tr(a)}".${c ? " Team results don't count as evidence of personal skills." : ""}`],
+  [/^입력해 주신 내용을 바탕으로 몇 가지 질문을 드릴게요\.\n“([\s\S]+)”$/, (m, a) => `Based on what you entered, here are a few questions.\n“${a}”`],
+  [/^(.+) 연구 \((.+)\)$/, (m, a, b) => `Research: ${a} (${b})`],
+  [/^연구 주제 · (.+)$/, (m, a) => `Research topic · ${a}`],
+  [/^(.+) · 연구 경험 보고서 · (.+)$/, (m, a, b) => `${a} · Research experience report · ${b}`],
+  [/^(.+) 지원$/, (m, a) => `${a} application`]
+];
+function trParts(s){ return s.split(" · ").map(p => EN[p] !== undefined ? EN[p] : p).join(" · "); }
+function tr(s){
+  if (EN[s] !== undefined) return EN[s];
+  if (s.startsWith("· ")) return "· " + tr(s.slice(2));
+  for (const [re, fn] of EN_RULES) { const m = s.match(re); if (m) return fn(...m); }
+  for (const sep of [" · ", ", "]) {
+    if (s.includes(sep)) { const parts = s.split(sep); if (parts.some(p => EN[p] !== undefined || EN_RULES.some(([re]) => re.test(p)))) return parts.map(p => { const t = tr(p); return t; }).join(sep); }
+  }
+  return s;
+}
+const HANGUL = /[가-힣]/;
+function translateDOM(root){
+  if (ui.lang !== "en" || !root) return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes = []; let n; while ((n = w.nextNode())) nodes.push(n);
+  for (const node of nodes) {
+    const raw = node.nodeValue; if (!HANGUL.test(raw)) continue;
+    const p = node.parentElement; if (!p || p.closest("textarea,script,style,.msg.me,[data-keep]")) continue;
+    const t = raw.trim(); const out = tr(t);
+    if (out !== t) node.nodeValue = raw.replace(t, out);
+  }
+  root.querySelectorAll && root.querySelectorAll("[placeholder],[title],[aria-label]").forEach(el => {
+    for (const a of ["placeholder", "title", "aria-label"]) { const v = el.getAttribute(a); if (v && HANGUL.test(v)) { const k = "@" + v; if (EN[k] !== undefined) el.setAttribute(a, EN[k]); else { const o = tr(v); if (o !== v) el.setAttribute(a, o); } } }
+  });
+}
+function setLang(l){
+  ui.lang = l === "en" ? "en" : "ko";
+  try { localStorage.setItem("mystory-lang", ui.lang); } catch(e){}
+  document.documentElement.lang = ui.lang;
+  render();
+}
+
 /* ============================ LAYOUT ============================ */
 const STEPS = [
   {n:"01", label:"목표 직무", views:["job-input","job-review"], to:"job-input", on:() => S.started, done:() => S.job.confirmed},
@@ -649,24 +860,28 @@ const STEPS = [
 const LOGO = `<svg width="26" height="26" viewBox="0 0 26 26"><rect x="3" y="2" width="16" height="21" rx="3" fill="#fff" stroke="#22675E" stroke-width="1.6"/><path d="M7 8h8M7 12h8M7 16h5" stroke="#22675E" stroke-width="1.6" stroke-linecap="round"/><circle cx="20" cy="19" r="4.5" fill="#22675E"/><circle cx="20" cy="19" r="1.8" fill="#fff"/></svg>`;
 
 const fillBtn = (act, label) => CONFIG.TEST_FILL ? `<button class="btn fill" data-act="${act}">⚡ ${label || "예시로 채우기"}</button>` : "";
+const ICON_TRASH = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg>`;
 const ICON_DOC = `<svg width="40" height="40" viewBox="0 0 40 40" fill="none"><rect x="8" y="5" width="24" height="30" rx="5" stroke="#22675E" stroke-width="2"/><path d="M14 14h12M14 20h12M14 26h8" stroke="#22675E" stroke-width="2" stroke-linecap="round"/><path d="M5 12v16" stroke="#22675E" stroke-width="2" stroke-linecap="round"/></svg>`;
 function render(){
-  const v = ui.home ? "start" : (VIEWS[S.view] ? S.view : "start");
+  const v = ui.page || (ui.home ? "start" : (VIEWS[S.view] ? S.view : "start"));
   const body = ui.busy ? `<div class="loading"><div class="spin"></div><div>${esc(ui.busyText)}</div></div>` : VIEWS[v]();
   const cur = STEPS.findIndex(s => s.views.includes(v));
-  const inTask = !ui.home && STORE.tasks.includes(S);
+  const inTask = !ui.home && !ui.page && STORE.tasks.includes(S);
   $("#app").innerHTML = `<div class="app">
     <aside class="side">
       <button class="logo" data-act="home">${LOGO} My Story</button>
       <button class="task" data-act="home">나의 지원 작업</button>
       ${STEPS.map((s, i) => `<button class="step ${i === cur ? "on" : ""} ${inTask ? "" : "idle"}" data-act="step" data-i="${i}" ${inTask && s.on() && !ui.busy ? "" : "disabled"}><span class="n">${s.n}</span>${s.label}${inTask && s.done() ? `<span class="ck">✓</span>` : ""}</button>`).join("")}
       <div class="spacer"></div>
+      <button class="profile-link ${ui.page === "profile" ? "on" : ""}" data-act="go" data-to="profile"><span class="avatar">${esc(profInitial())}</span><span><b>${esc(STORE.profile && STORE.profile.name ? STORE.profile.name : "프로필")}</b><small>${esc(profSub() || "프로필을 입력해 주세요")}</small></span></button>
       <button class="sub" data-act="go" data-to="data" ${inTask ? "" : "disabled"}>데이터 관리</button>
     </aside>
     <main>
-      <header class="top"><div class="crumb">${inTask ? esc(taskName(S)) : "작업 목록"}</div><div class="saved">자동 저장됨</div></header>
+      <header class="top"><div class="crumb">${inTask ? `<span data-keep>${esc(taskName(S))}</span>` : "작업 목록"}</div>
+        <div class="row" style="gap:10px"><div class="langsw" data-keep role="group" aria-label="Language"><button class="${ui.lang === "ko" ? "on" : ""}" data-act="lang" data-l="ko">한국어</button><button class="${ui.lang === "en" ? "on" : ""}" data-act="lang" data-l="en">English</button></div><div class="saved">자동 저장됨</div></div></header>
       <div class="content">${body}</div>
     </main></div>${CONFIG.TEST_FILL ? `<button class="tbtn" data-act="tools">⚡ 테스트</button>` : ""}`;
+  translateDOM($("#app"));
   renderLayer();
 }
 function renderLayer(){
@@ -683,6 +898,7 @@ function renderLayer(){
   if (ui.drawer) h += `<div class="ov" data-act="closeDrawer" style="background:rgba(20,30,28,.2);z-index:${ui.modal || ui.pop ? 75 : 39}"></div><div class="drawer" style="z-index:${ui.modal || ui.pop ? 76 : 40}"><button class="btn sm x" data-act="closeDrawer">닫기 ✕</button><h2>${esc(ui.drawer.title)}</h2>${ui.drawer.html}</div>`;
   if (ui.toast) h += `<div class="toast">${esc(ui.toast)}</div>`;
   $("#layer").innerHTML = h;
+  translateDOM($("#layer"));
 }
 function closeModal(){ ui.modal = null; renderLayer(); }
 function popup(p){ ui.pop = p; renderLayer(); }
@@ -701,10 +917,33 @@ VIEWS["start"] = () => {
     <button class="btn p big" data-act="startNew">새로 시작</button>
   </div>
   ${list.length ? `<h2 class="sec">진행 중인 작업</h2>
-  ${list.map(t => `<div class="taskrow">
-    <div class="tx"><b>${esc(taskName(t))}</b><span class="pill">${esc(taskStatus(t))}</span></div>
-    <button class="btn big" data-act="resume" data-id="${t.id}">이어하기</button>
-  </div>`).join("")}` : ""}`;
+  ${list.map(t => `<div class="swipe" data-id="${t.id}">
+    <button class="swipe-del" data-act="delTask" data-id="${t.id}" tabindex="-1">${ICON_TRASH}<span>삭제</span></button>
+    <div class="taskrow">
+      <div class="tx"><b>${esc(taskName(t))}</b><span class="pill">${esc(taskStatus(t))}</span></div>
+      <button class="icon-btn" data-act="delTask" data-id="${t.id}" title="작업 삭제" aria-label="작업 삭제">${ICON_TRASH}</button>
+      <button class="btn big" data-act="resume" data-id="${t.id}">이어하기</button>
+    </div>
+  </div>`).join("")}
+  <p class="hint">작업을 왼쪽으로 밀거나 휴지통을 눌러 삭제할 수 있어요.</p>` : ""}`;
+};
+VIEWS["profile"] = () => {
+  const p = prof();
+  return `
+  <h1>내 프로필</h1>
+  <p class="lead">한 번 입력하면 모든 지원 작업에 사용돼요. 보고서에 표시되고, AI 인터뷰가 내 학위 과정과 연구 분야에 맞게 질문해요.</p>
+  <div class="card">
+    <div class="grid2">
+      <div class="field"><label class="f">이름</label><input class="inp" id="pName" value="${esc(p.name || "")}" placeholder="예: 김연구"></div>
+      <div class="field"><label class="f">학교</label><input class="inp" id="pSchool" value="${esc(p.school || "")}" placeholder="예: 고려대학교"></div>
+      <div class="field"><label class="f">전공</label><input class="inp" id="pMajor" value="${esc(p.major || "")}" placeholder="예: 인공지능학과"></div>
+      <div class="field"><label class="f">학위 과정</label><select class="inp" id="pDegree"><option value="">선택하세요</option>${DEGREES.map(d => `<option value="${d}" ${p.degree === d ? "selected" : ""}>${d}</option>`).join("")}</select></div>
+    </div>
+    <div class="field"><label class="f">연구 분야 <small>키워드를 쉼표로 구분</small></label><input class="inp" id="pField" value="${esc(p.field || "")}" placeholder="예: 컴퓨터 비전, 이미지 분류, 모델 평가"></div>
+    <div class="field" style="margin-bottom:0"><label class="f">관심 직무 <small>선택</small></label><input class="inp" id="pInterest" value="${esc(p.interest || "")}" placeholder="예: 비전 AI R&D, 머신러닝 엔지니어"></div>
+  </div>
+  <div class="card soft small">이름과 학교는 보고서에만 표시되고 AI에는 보내지 않아요. 학위 과정·전공·연구 분야만 질문을 맞추는 데 사용해요. 모든 내용은 이 브라우저에만 저장돼요.</div>
+  <div class="nav"><button class="btn" data-act="profileBack">돌아가기</button><button class="btn p" data-act="saveProfile">저장</button></div>`;
 };
 VIEWS["job-input"] = () => `
   <h1>어떤 직무에 지원하시나요?</h1>
@@ -715,6 +954,10 @@ VIEWS["job-input"] = () => `
       <div class="field"><label class="f">지원 직무 <small>필수</small></label><input class="inp" data-bind="job.title" value="${esc(S.job.title)}" placeholder="예: 영상 AI R&D 연구원"></div>
       <div class="field"><label class="f">회사명 <small>선택</small></label><input class="inp" data-bind="job.company" value="${esc(S.job.company)}" placeholder="예: 넥스트비전"></div>
     </div>
+    <div class="field"><label class="f">채용공고 링크 <small>선택 · 링크로 공고 내용을 불러올 수 있어요</small></label>
+      <div class="row" style="flex-wrap:nowrap"><input class="inp" data-bind="job.url" id="jdUrl" value="${esc(S.job.url || "")}" placeholder="https://… (사람인, 원티드, 회사 채용 페이지 등)">
+      <button class="btn" data-act="fetchJD" style="white-space:nowrap">공고 불러오기</button></div>
+      ${S.job.urlNote ? `<div class="small ${S.job.urlOk ? "ok-note" : "warn-note"}" style="margin-top:6px">${esc(S.job.urlNote)}</div>` : ""}</div>
     <div class="field"><label class="f">채용공고 붙여넣기 <small>담당 업무·자격 요건 부분을 붙여넣어 주세요</small></label>
       <textarea class="inp" style="min-height:200px" data-bind="job.jd" placeholder="채용공고 본문을 붙여넣어 주세요.">${esc(S.job.jd)}</textarea></div>
     <label class="check"><input type="checkbox" data-bind="job.consent" ${S.job.consent ? "checked" : ""}> <span>입력 내용의 AI 처리 안내를 확인하고 동의합니다. <button class="btn link small" data-act="consentInfo">안내 보기</button></span></label>
@@ -1018,13 +1261,16 @@ function reportHTML(standalone){
       <p class="meta">출처: ${esc(srcs.join(" / "))}</p>
       ${c.gaps.length ? `<p class="meta">추가로 확인할 내용: ${esc(c.gaps.join(" / "))}</p>` : ""}`;
   }).join("");
-  return `<div class="meta">${esc(S.job.title)}${S.job.company ? " · " + esc(S.job.company) : ""} · 연구 경험 보고서 · ${new Date().toLocaleDateString("ko-KR")}</div>
+  const pp = prof(), who = [pp.name, pp.school, pp.major, pp.degree].filter(Boolean).join(" · ");
+  return `<div class="meta">${esc(S.job.title)}${S.job.company ? " · " + esc(S.job.company) : ""} · 연구 경험 보고서 · ${new Date().toLocaleDateString(ui.lang === "en" ? "en-US" : "ko-KR")}</div>
+    ${who ? `<div class="meta">지원자: ${esc(who)}</div>` : ""}
+    ${S.job.url ? `<div class="meta">채용공고: <a href="${esc(S.job.url)}" target="_blank" rel="noopener">${esc(S.job.url)}</a></div>` : ""}
     <h2 style="font-size:20px;margin:6px 0 0">${esc(S.job.title || "R&D")} 지원을 위한 연구 경험 정리</h2>
     <p class="meta">라벨 안내 — 논문 근거: 자료에서 확인 / 사용자 확인: 본인이 확인한 역할 / 확인 필요: 아직 확인 전. 연구팀 결과는 개인 성과로 표현하지 마세요.</p>
     ${parts}`;
 }
 function reportText(){
-  const d = document.createElement("div"); d.innerHTML = reportHTML(true);
+  const d = document.createElement("div"); d.innerHTML = reportHTML(true); translateDOM(d);
   d.querySelectorAll("h3,p,h2,div").forEach(el => el.append("\n"));
   return d.textContent.replace(/\n{3,}/g, "\n\n").trim();
 }
@@ -1035,6 +1281,53 @@ const ACT = {
   go: d => go(d.to),
   back: () => go(S.prevView && S.prevView !== "data" ? S.prevView : "job-input"),
   home: () => { if (!ui.busy) go("start"); },
+  lang: d => { setLang(d.l); logEv("lang", {l:d.l}); },
+  fetchJD: async () => {
+    const url = ($("#jdUrl").value || "").trim(); S.job.url = url;
+    if (!/^https?:\/\/\S+\.\S+/i.test(url)) { S.job.urlNote = "http:// 또는 https://로 시작하는 공고 링크를 입력해 주세요."; S.job.urlOk = false; save(); return render(); }
+    if (CONFIG.AI_MODE !== "remote") { S.job.urlNote = "데모 모드에서는 링크를 저장만 해요. 배포된 사이트에서는 공고 내용을 자동으로 불러와요. 지금은 공고 내용을 붙여넣어 주세요."; S.job.urlOk = false; save(); return render(); }
+    if (ui.remote && ui.remote.accessCode && !getCode()) { if (!(await askAccessCode(false))) return; }
+    ui.busy = true; ui.busyText = "채용공고를 불러오고 있어요…"; render();
+    let j = null, ok = false;
+    try {
+      const r = await fetch("api/fetch-jd", {method:"POST", headers:{"Content-Type":"application/json", "x-access-code":getCode()}, body:JSON.stringify({url})});
+      if (r.status === 401) { setCode(""); ui.busy = false; render(); if (await askAccessCode(true)) return ACT.fetchJD(); return; }
+      j = await r.json().catch(() => null); ok = r.ok;
+    } catch(e) { j = {error:"서버에 연결하지 못했어요."}; }
+    ui.busy = false;
+    if (ok && j && j.text) {
+      const fill = () => {
+        S.job.jd = j.text; if (!S.job.title && j.title) S.job.title = j.title.replace(/\s*[|\-–].*$/, "").slice(0, 60); if (!S.job.company && j.company) S.job.company = j.company;
+        S.job.urlNote = "링크에서 공고 내용을 불러왔어요. 메뉴나 광고처럼 필요 없는 부분은 지워 주세요."; S.job.urlOk = true; logEv("jd_fetched", {structured:!!j.structured}); save(); render();
+      };
+      if (S.job.jd.trim() && S.job.jd.trim() !== j.text.trim()) {
+        ui.modal = {title:"붙여넣은 공고 내용을 바꿀까요?", body:`<p class="mbody">링크에서 불러온 내용으로 지금 입력된 채용공고를 바꿔요.</p>`, acts:[{label:"취소", fn:() => { closeModal(); render(); }}, {label:"바꾸기", p:true, fn:() => { closeModal(); fill(); }}]};
+        render(); return;
+      }
+      return fill();
+    }
+    S.job.urlNote = ((j && j.error) || "공고를 불러오지 못했어요.") + " 공고 내용을 직접 복사해 붙여넣어 주세요. 링크는 보고서에 함께 저장돼요."; S.job.urlOk = false;
+    logEv("jd_fetch_fail"); save(); render();
+  },
+  saveProfile: () => {
+    STORE.profile = {name:$("#pName").value.trim(), school:$("#pSchool").value.trim(), major:$("#pMajor").value.trim(),
+      degree:$("#pDegree").value, field:$("#pField").value.trim(), interest:$("#pInterest").value.trim()};
+    saveStore(); logEv("profile_saved"); ACT.profileBack(); popup({title:"프로필을 저장했어요", text:"다음 AI 인터뷰부터 반영돼요."});
+  },
+  profileBack: () => { ui.page = null; render(); window.scrollTo(0, 0); },
+  delTask: d => {
+    const t = STORE.tasks.find(x => x.id === d.id); if (!t) return;
+    ui.modal = {pill:taskName(t), title:"이 작업을 삭제할까요?", body:`<div class="mlabel">함께 삭제되는 내용</div>
+      <p class="mlist">연구 자료 · 인터뷰 답변 · 경험 카드<br>직무 연결 · 추천 결과 · 생성 보고서</p>`,
+      acts:[{label:"취소", fn:() => { closeModal(); closeSwipes(); }}, {label:"삭제", p:true, fn:() => {
+        closeModal();
+        STORE.tasks = STORE.tasks.filter(x => x !== t);
+        if (S === t) { S = freshState(); STORE.cur = null; }
+        saveStore(); logEv("task_deleted"); render();
+        popup({title:"작업을 삭제했어요", text:`“${taskName(t)}” 작업과 관련 내용을 모두 삭제했어요.`});
+      }}]};
+    renderLayer();
+  },
   startNew: () => { S = freshState(); S.started = true; STORE.tasks.push(S); logEv("start", {demo:false}); go("job-input"); },
   resume: d => { const t = STORE.tasks.find(x => x.id === d.id); if (!t) return; S = t; logEv("resume"); go(S.view && S.view !== "start" ? S.view : "job-input"); },
   consentInfo: () => {
@@ -1220,8 +1513,8 @@ const ACT = {
   editFromReport: () => { S.curCard = S.selected[0]; S.selSent = null; go("card"); },
   copyReport: async () => { try { await navigator.clipboard.writeText(reportText()); toast("보고서 내용을 복사했어요."); logEv("report_copy"); } catch(e) { showTextFallback(reportText()); } },
   download: async () => {
-    const html = `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>My Story 보고서</title><style>body{font-family:'Noto Sans KR',sans-serif;max-width:760px;margin:40px auto;padding:0 20px;line-height:1.7;color:#1F2A28}h3{color:#22675E}.meta{color:#6B7774;font-size:13px}small{color:#8A5A12}</style></head><body>${reportHTML(true)}</body></html>`;
-    const r = await saveFile(`MyStory_보고서_${new Date().toISOString().slice(0, 10)}.html`, html, "text/html");
+    const html = `<!DOCTYPE html><html lang="${ui.lang}"><head><meta charset="utf-8"><title>My Story ${ui.lang === "en" ? "report" : "보고서"}</title><style>body{font-family:'Noto Sans KR',sans-serif;max-width:760px;margin:40px auto;padding:0 20px;line-height:1.7;color:#1F2A28}h3{color:#22675E}.meta{color:#6B7774;font-size:13px}small{color:#8A5A12}</style></head><body>${(() => { const d = document.createElement("div"); d.innerHTML = reportHTML(true); translateDOM(d); return d.innerHTML; })()}</body></html>`;
+    const r = await saveFile(`MyStory_${ui.lang === "en" ? "report" : "보고서"}_${new Date().toISOString().slice(0, 10)}.html`, html, "text/html");
     logEv("report_download", {result:r});
     if (r === "failed") {
       ui.modal = {title:"파일 생성에 실패했어요", body:"<p>검토한 보고서는 그대로 남아 있어요. 다시 시도하거나 텍스트 복사를 이용해 주세요.</p>",
@@ -1249,7 +1542,7 @@ const ACT = {
   retention: () => {
     ui.modal = {title:"자료별 보관 설정", body:`<p class="mbody">원문 자료를 언제까지 보관할지 정해요. 경험 카드와 보고서는 작업을 삭제할 때까지 유지돼요.</p>
       ${S.sources.map(s => `<div class="retrow"><div><b>${esc(srcTitle(s))}</b><div class="sub">${esc(KIND[s.kind])}</div></div>
-        <select class="inp" id="ret-${s.id}">${RETENTION.map(r => `<option ${((s.retention || RETENTION[0]) === r) ? "selected" : ""}>${r}</option>`).join("")}</select></div>`).join("")}`,
+        <select class="inp" id="ret-${s.id}">${RETENTION.map(r => `<option value="${r}" ${((s.retention || RETENTION[0]) === r) ? "selected" : ""}>${r}</option>`).join("")}</select></div>`).join("")}`,
       acts:[{label:"취소", fn:closeModal}, {label:"설정 저장", p:true, fn:() => {
         S.sources.forEach(s => { const el = $("#ret-" + s.id); if (el) { s.retention = el.value; if (s.retention === RETENTION[3] && s.pages) { s.pages = null; s.purged = true; } } });
         save(); closeModal(); render(); popup({title:"보관 설정을 저장했어요", text:"설정한 기간이 지나면 원문 자료가 삭제돼요."});
@@ -1556,6 +1849,33 @@ function testTools(){
     acts:[{label:"닫기", fn:closeModal}]};
   renderLayer();
 }
+
+/* ---- swipe-to-delete on the task list ---- */
+const SW = {el:null, x0:0, y0:0, dx:0, moved:false};
+function closeSwipes(except){ document.querySelectorAll(".swipe.open").forEach(w => { if (w !== except) w.classList.remove("open"); }); }
+document.addEventListener("pointerdown", e => {
+  const w = e.target.closest && e.target.closest(".swipe");
+  if (!w || e.target.closest(".swipe-del")) { if (!w) closeSwipes(); return; }
+  SW.el = w; SW.x0 = e.clientX; SW.y0 = e.clientY; SW.dx = 0; SW.moved = false;
+});
+document.addEventListener("pointermove", e => {
+  if (!SW.el) return;
+  const dx = e.clientX - SW.x0, dy = e.clientY - SW.y0;
+  if (!SW.moved && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) { SW.moved = true; closeSwipes(SW.el); SW.el.classList.add("dragging"); }
+  if (!SW.moved) return;
+  const base = SW.el.classList.contains("open") ? -112 : 0;
+  SW.dx = Math.max(-140, Math.min(0, base + dx));
+  SW.el.querySelector(".taskrow").style.transform = `translateX(${SW.dx}px)`;
+});
+function endSwipe(){
+  if (!SW.el) return;
+  const row = SW.el.querySelector(".taskrow");
+  if (SW.moved) { row.style.transform = ""; SW.el.classList.remove("dragging"); SW.el.classList.toggle("open", SW.dx < -56); }
+  SW.el = null;
+}
+document.addEventListener("pointerup", endSwipe);
+document.addEventListener("pointercancel", endSwipe);
+document.addEventListener("click", e => { if (SW.moved && e.target.closest(".swipe") && !e.target.closest(".swipe-del")) { e.stopPropagation(); e.preventDefault(); SW.moved = false; } }, true);
 
 /* ============================ EVENTS ============================ */
 document.addEventListener("click", e => {

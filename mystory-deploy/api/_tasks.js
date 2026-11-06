@@ -5,6 +5,17 @@
 
 const {askJSON, norm, short, arr, numbersIn, transcriptText, userText, SYSTEM} = require("./_lib");
 
+/* ctx = {profile:{degree, major, field, interest}, lang:"ko"|"en"} from the frontend */
+function sys(ctx) {
+  ctx = ctx || {};
+  let s = SYSTEM;
+  if (ctx.lang === "en") s += "\n5. 사용자에게 보이는 모든 텍스트(질문, 문장, 이유, 요약, 태그, 제목, 역량 이름)는 영어로 쓴다. JSON 키와 지정된 고정 값(role 같은 key, strong/weak/none, 높음/보통/보완 필요 같은 level)은 그대로 둔다. 채용공고·논문에서 복사하는 quote/excerpt는 원문 그대로 둔다.";
+  const p = ctx.profile;
+  if (p && typeof p === "object") s += `\n지원자 배경(참고용이며 성과의 근거가 아님): 학위 과정 ${short(p.degree, 20) || "-"}, 전공 ${short(p.major, 40) || "-"}, 연구 분야 ${short(p.field, 80) || "-"}, 관심 직무 ${short(p.interest, 60) || "-"}. 질문의 수준과 용어를 이 배경에 맞춘다.`;
+  return s;
+}
+const T = (ctx, ko, en) => (ctx && ctx.lang === "en") ? en : ko;
+
 const MAX_QUESTIONS = 7;
 const KEYS = ["role", "decision", "verify", "job", "setback", "collab", "result"];
 const KEY_TAG = {role:"개인 역할", decision:"판단 기준", verify:"실험·검증", job:"직무 연결", setback:"어려움·실패", collab:"협업", result:"결과"};
@@ -12,8 +23,8 @@ const LEVELS = ["높음", "보통", "보완 필요"];
 const CRITS = ["relevance", "contribution", "evidence", "specificity", "differentiation"];
 
 /* 1. JD -> required competencies */
-async function extractCompetencies({title, company, jd}) {
-  const out = await askJSON({fast:true, maxTokens:800, system:SYSTEM, user:
+async function extractCompetencies({title, company, jd}, ctx) {
+  const out = await askJSON({fast:true, maxTokens:800, system:sys(ctx), user:
 `지원 직무: ${norm(title)}${company ? `\n회사: ${norm(company)}` : ""}
 채용공고:
 """
@@ -27,24 +38,24 @@ JSON 형식: {"competencies":[{"name":"...","quote":"..."}]}`});
   const comps = arr(out.competencies, 5).map(c => {
     const name = short(c && c.name, 14);
     let quote = norm(c && c.quote).replace(/^["“]|["”]$/g, "");
-    if (!quote || !jdN.includes(quote)) quote = "(공고에서 직접 찾지 못했어요 — 확인이 필요해요)";
+    if (!quote || !jdN.includes(quote)) quote = T(ctx, "(공고에서 직접 찾지 못했어요 — 확인이 필요해요)", "(Not found word-for-word in the posting — please check)");
     return {name, quote};
   }).filter(c => c.name);
-  if (!comps.length) throw new Error("역량을 찾지 못했어요");
+  if (!comps.length) throw new Error(T(ctx, "역량을 찾지 못했어요", "No competencies found"));
   return {competencies: comps, _credits: out._credits};
 }
 
 /* 2. paper / README text -> topic + team-level results with exact excerpts */
-async function analyzeSource({kind, name, pages}) {
+async function analyzeSource({kind, name, pages}, ctx) {
   pages = (pages || []).map(p => ({n: p.n, text: String(p.text || "")}));
-  const notes = ["자료에 있는 결과는 연구팀의 결과예요. 본인의 역할과 기여는 인터뷰에서 따로 확인합니다."];
+  const notes = [T(ctx, "자료에 있는 결과는 연구팀의 결과예요. 본인의 역할과 기여는 인터뷰에서 따로 확인합니다.", "Results in the material belong to the research team. Your own role and contribution are checked in the interview.")];
   if (!pages.some(p => p.text.trim())) {
     const topic = kind === "github" ? (String(name).split("/").filter(Boolean).pop() || name) : String(name).replace(/\.(pdf|md|txt)$/i, "");
-    return {topic, findings: [], notes: ["자료에서 읽을 수 있는 내용이 없어요. 결과는 인터뷰에서 확인할게요."].concat(notes)};
+    return {topic, findings: [], notes: [T(ctx, "자료에서 읽을 수 있는 내용이 없어요. 결과는 인터뷰에서 확인할게요.", "No readable content in the material. Results will be checked in the interview.")].concat(notes)};
   }
   let budget = 14000;
   const doc = pages.map(p => { const t = p.text.slice(0, Math.max(0, budget)); budget -= t.length; return t ? `[p.${p.n}]\n${t}` : ""; }).filter(Boolean).join("\n\n");
-  const out = await askJSON({fast:false, maxTokens:1200, system:SYSTEM, user:
+  const out = await askJSON({fast:false, maxTokens:1200, system:sys(ctx), user:
 `다음은 지원자가 올린 ${kind === "github" ? "공개 저장소 문서(README 등)" : "연구 논문"} "${name}"의 텍스트야. [p.N]은 페이지 번호야.
 """
 ${doc}
@@ -65,21 +76,21 @@ JSON 형식: {"topic":"...","findings":[{"text":"...","page":1,"excerpt":"..."}]
     if (!page) continue;
     findings.push({text: short(f.text || ex, 160), page: page.n, excerpt: ex});
   }
-  if (!findings.length) notes.unshift("자료에서 수치로 된 결과를 찾지 못했어요. 결과는 인터뷰에서 확인할게요.");
+  if (!findings.length) notes.unshift(T(ctx, "자료에서 수치로 된 결과를 찾지 못했어요. 결과는 인터뷰에서 확인할게요.", "No numeric results found in the material. Results will be checked in the interview."));
   return {topic: short(out.topic || name, 120), findings, notes, _credits: out._credits};
 }
 
 /* 3. next interview question */
-async function nextQuestion({topic, findings, competencies, transcript, extra}) {
+async function nextQuestion({topic, findings, competencies, transcript, extra}, ctx) {
   transcript = transcript || [];
   const asked = transcript.filter(m => m.role === "ai" && m.key !== "intro" && !String(m.key).startsWith("extra"));
-  if (extra) return {done:false, key:"extra" + transcript.length, tag:"추가 내용", question:"더 이야기하고 싶은 경험이나 바로잡고 싶은 내용이 있다면 자유롭게 적어 주세요."};
-  if (asked.length >= MAX_QUESTIONS) return {done:true, key:"done", tag:"정리", question:"충분히 들었어요. 답변 요약을 확인하고 경험 카드를 만들어 보세요."};
+  if (extra) return {done:false, key:"extra" + transcript.length, tag:T(ctx, "추가 내용", "More"), question:T(ctx, "더 이야기하고 싶은 경험이나 바로잡고 싶은 내용이 있다면 자유롭게 적어 주세요.", "Is there anything else you want to add or correct? Feel free to write it here.")};
+  if (asked.length >= MAX_QUESTIONS) return {done:true, key:"done", tag:T(ctx, "정리", "Wrap-up"), question:T(ctx, "충분히 들었어요. 답변 요약을 확인하고 경험 카드를 만들어 보세요.", "Thank you, that is enough. Check the answer summary and create your experience card.")};
   const askedKeys = [...new Set(asked.map(m => String(m.key).replace(/_f$/, "")))];
   const left = KEYS.filter(k => !askedKeys.includes(k));
   const lastAI = [...transcript].reverse().find(m => m.role === "ai");
   const lastMe = transcript[transcript.length - 1];
-  const out = await askJSON({fast:true, maxTokens:500, temperature:0.5, system:SYSTEM, user:
+  const out = await askJSON({fast:true, maxTokens:500, temperature:0.5, system:sys(ctx), user:
 `너는 지원자의 연구 경험을 인터뷰하는 중이야. 질문은 한 번에 하나만 해.
 연구 주제: ${norm(topic)}
 자료에 있는 연구팀 결과: ${(findings || []).map(f => f.text).join(" / ") || "없음"}
@@ -102,13 +113,13 @@ JSON 형식: {"key":"role|decision|verify|job|setback|collab|result|followup","t
   }
   if (!KEYS.includes(key.replace(/_f$/, ""))) key = left[0] || "q" + asked.length;
   const question = norm(out.question);
-  if (!question) throw new Error("질문을 만들지 못했어요");
-  return {done:false, key, tag: short(out.tag || KEY_TAG[key.replace(/_f$/, "")] || "인터뷰", 12), question, _credits: out._credits};
+  if (!question) throw new Error(T(ctx, "질문을 만들지 못했어요", "Could not create a question"));
+  return {done:false, key, tag: short(out.tag || KEY_TAG[key.replace(/_f$/, "")] || "인터뷰", 16), question, _credits: out._credits};
 }
 
 /* 4. interview summary */
-async function summarizeInterview({transcript, findings}) {
-  const out = await askJSON({fast:true, maxTokens:900, system:SYSTEM, user:
+async function summarizeInterview({transcript, findings}, ctx) {
+  const out = await askJSON({fast:true, maxTokens:900, system:sys(ctx), user:
 `인터뷰 대화:
 ${transcriptText(transcript)}
 자료의 연구팀 결과(참고용, 개인 성과 아님): ${(findings || []).map(f => f.text).join(" / ") || "없음"}
@@ -123,8 +134,8 @@ JSON 형식: {"actions":[],"criteria":[],"extra":[],"open":[]}`});
 }
 
 /* 5. STAR card. Labels are decided by the server, not the model. */
-async function buildStarCard({topic, sourceName, sourceKind, findings, transcript, manual}) {
-  const out = await askJSON({fast:false, maxTokens:1400, system:SYSTEM, user:
+async function buildStarCard({topic, sourceName, sourceKind, findings, transcript, manual}, ctx) {
+  const out = await askJSON({fast:false, maxTokens:1400, system:sys(ctx), user:
 `연구 주제: ${norm(topic)}
 ${manual ? `사용자가 직접 입력한 내용: 역할 "${norm(manual.role)}" / 결과 "${norm(manual.result)}"\n` : ""}인터뷰 대화:
 ${transcriptText(transcript)}
@@ -144,24 +155,24 @@ JSON 형식: {"title":"...","task":[{"text":"...","from":"개인 역할"}],"acti
     const ok = numbersIn(x.text).every(n => saidNums.has(n)); // grounding: no invented numbers
     if (!ok) dropped++;
     return ok;
-  }).map(x => ({text: norm(x.text), label: "unverified", ref: {type: "answer", tag: short(x.from || "AI 인터뷰", 12)}}));
+  }).map(x => ({text: norm(x.text), label: "unverified", ref: {type: "answer", tag: short(x.from || T(ctx, "AI 인터뷰", "AI interview"), 16)}}));
   const S = sourceKind === "pdf"
-    ? [{text: `${short(topic, 80)} 연구 (${sourceName})`, label: "source", ref: {type: "source", page: 1, excerpt: topic}}]
-    : [{text: `${short(topic, 80)} 연구`, label: "unverified", ref: {type: "answer", tag: "직접 입력"}}];
+    ? [{text: T(ctx, `${short(topic, 80)} 연구 (${sourceName})`, `Research: ${short(topic, 80)} (${sourceName})`), label: "source", ref: {type: "source", page: 1, excerpt: topic}}]
+    : [{text: T(ctx, `${short(topic, 80)} 연구`, `Research: ${short(topic, 80)}`), label: "unverified", ref: {type: "answer", tag: T(ctx, "직접 입력", "Manual entry")}}];
   const R = (findings || []).filter(f => !f.excluded).map(f => ({text: f.text, label: "source", team: true, ref: {type: "source", page: f.page, excerpt: f.excerpt}}))
     .concat(mk(out.result).slice(0, 2));
-  const T = mk(out.task).slice(0, 1), A = mk(out.action);
+  const taskS = mk(out.task).slice(0, 1), A = mk(out.action);
   const gaps = arr(out.gaps, 5);
-  if (dropped) gaps.push("근거가 확인되지 않은 수치가 들어간 문장은 제외했어요");
-  if (!A.length) gaps.push("본인의 구체적인 행동이 아직 없어요");
-  return {title: short(out.title || topic, 40), S, T, A, R, gaps, _credits: out._credits};
+  if (dropped) gaps.push(T(ctx, "근거가 확인되지 않은 수치가 들어간 문장은 제외했어요", "Sentences with numbers you did not mention were removed"));
+  if (!A.length) gaps.push(T(ctx, "본인의 구체적인 행동이 아직 없어요", "No concrete personal actions yet"));
+  return {title: short(out.title || topic, 40), S, T: taskS, A, R, gaps, _credits: out._credits};
 }
 
 /* 6. competency <-> personal action matching */
-async function mapCompetencies({competencies, cards}) {
+async function mapCompetencies({competencies, cards}, ctx) {
   const sentList = (cards || []).flatMap(c => (c.sentences || []).filter(s => s.part !== "S").map(s =>
     `- sentId:${s.id} | cardId:${c.id} | ${s.part} | ${s.team ? "연구팀 결과" : s.label === "user" ? "사용자 확인" : s.label === "source" ? "논문 근거" : "확인 필요"} | ${norm(s.text)}`)).join("\n");
-  const out = await askJSON({fast:false, maxTokens:1400, system:SYSTEM, user:
+  const out = await askJSON({fast:false, maxTokens:1400, system:sys(ctx), user:
 `채용공고 요구 역량:
 ${(competencies || []).map(c => `- compId:${c.id} | ${c.name} | 공고 문구: "${norm(c.quote)}"`).join("\n")}
 지원자 경험 카드의 문장:
@@ -178,22 +189,22 @@ JSON 형식: {"links":[{"compId":"...","cardId":"...","sentId":"...","strength":
     const l = (Array.isArray(out.links) ? out.links : []).find(x => x && x.compId === c.id) || {};
     const hit = l.sentId && sents[l.sentId];
     if (!hit || hit.s.part === "S" || !["strong", "weak"].includes(l.strength)) {
-      return {compId: c.id, cardId: null, sentId: null, strength: "none", rationale: norm(l.rationale) || "이 역량을 보여주는 본인 행동을 찾지 못했어요. 인터뷰에서 보완하거나 다른 경험을 추가해 보세요."};
+      return {compId: c.id, cardId: null, sentId: null, strength: "none", rationale: norm(l.rationale) || T(ctx, "이 역량을 보여주는 본인 행동을 찾지 못했어요. 인터뷰에서 보완하거나 다른 경험을 추가해 보세요.", "No personal action shows this competency yet. Add it in the interview or add another experience.")};
     }
     let strength = l.strength;
     if (hit.s.team && strength === "strong") strength = "weak";
-    return {compId: c.id, cardId: hit.card, sentId: l.sentId, strength, rationale: norm(l.rationale) + (hit.s.label === "unverified" ? " 단, 이 문장은 아직 사용자 확인 전이에요." : "")};
+    return {compId: c.id, cardId: hit.card, sentId: l.sentId, strength, rationale: norm(l.rationale) + (hit.s.label === "unverified" ? T(ctx, " 단, 이 문장은 아직 사용자 확인 전이에요.", " Note: you have not confirmed this sentence yet.") : "")};
   });
   return {links, _credits: out._credits};
 }
 
 /* 7. story ranking with explained criteria */
-async function rankStories({cards, links}) {
+async function rankStories({cards, links}, ctx) {
   const desc = (cards || []).map(c => `### cardId:${c.id} | ${norm(c.title)}
 ${(c.sentences || []).map(s => `- [${s.part}][${s.team ? "연구팀 결과" : s.label === "user" ? "사용자 확인" : s.label === "source" ? "논문 근거" : "확인 필요"}] ${norm(s.text)}`).join("\n")}
 연결된 역량: ${(links || []).filter(l => l.cardId === c.id).map(l => `${l.strength}`).join(", ") || "없음"}
 보완 항목: ${(c.gaps || []).join(" / ") || "없음"}`).join("\n\n");
-  const out = await askJSON({fast:false, maxTokens:1600, system:SYSTEM, user:
+  const out = await askJSON({fast:false, maxTokens:1600, system:sys(ctx), user:
 `다음 경험 카드들을 자기소개서 소재로 비교해 줘.
 ${desc}
 
@@ -208,10 +219,10 @@ JSON 형식: {"ranking":[{"cardId":"...","summary":"...","criteria":{"relevance"
     const criteria = {};
     for (const k of CRITS) {
       const v = (r.criteria || {})[k] || {};
-      criteria[k] = {level: LEVELS.includes(v.level) ? v.level : "보통", reason: norm(v.reason) || "평가 정보를 받지 못했어요."};
+      criteria[k] = {level: LEVELS.includes(v.level) ? v.level : "보통", reason: norm(v.reason) || T(ctx, "평가 정보를 받지 못했어요.", "No evaluation received.")};
     }
     const score = CRITS.reduce((x, k) => x + pts[criteria[k].level], 0);
-    return {cardId: c.id, score, criteria, summary: norm(r.summary) || "평가 요약을 받지 못했어요."};
+    return {cardId: c.id, score, criteria, summary: norm(r.summary) || T(ctx, "평가 요약을 받지 못했어요.", "No summary received.")};
   }).sort((a, b) => b.score - a.score);
   return {ranking, _credits: out._credits};
 }
