@@ -899,7 +899,8 @@ VIEWS["card"] = () => {
         ${sel.team ? `<p class="small muted">연구팀의 결과예요. 출처가 있어도 개인 수행으로 자동 판단하지 않아요.</p>` : ""}
         <div class="row" style="margin-top:12px">
           ${sel.ref.type === "source" ? `<button class="btn sm" data-act="showRef" data-id="${sel.id}">원문 보기</button>` : ""}
-          ${sel.label !== "source" ? `<button class="btn sm p" data-act="editSent" data-id="${sel.id}">수정·확인</button>` : ""}
+          ${sel.label === "unverified" ? `<button class="btn sm p" data-act="okSent" data-id="${sel.id}">맞아요, 확인</button>` : ""}
+          ${sel.label !== "source" ? `<button class="btn sm" data-act="editSent" data-id="${sel.id}">수정</button>` : ""}
           <button class="btn sm" data-act="exSent" data-id="${sel.id}">${sel.ex ? "다시 포함" : "제외"}</button>
         </div>` : `<div class="small muted">왼쪽에서 문장을 선택하세요.</div>
         <div class="small" style="margin-top:12px"><span class="tag t-source">논문 근거</span> 자료에서 확인됨<br><span class="tag t-user">사용자 확인</span> 본인이 확인한 내 역할<br><span class="tag t-unv">확인 필요</span> 아직 확인 전</div>`}
@@ -1141,10 +1142,9 @@ const ACT = {
   showRef: d => { const c = cards().find(x => x.id === S.curCard); const s = allSentences(c).find(x => x.id === d.id); const e = S.exps.find(x => x.id === c.expId); openSource(srcOf(e), s.ref.page, s.ref.excerpt); },
   editSent: d => {
     const c = cards().find(x => x.id === S.curCard); const s = allSentences(c).find(x => x.id === d.id);
-    ui.modal = {title:"나의 역할을 정확히 적어 주세요", body:`<p class="small muted">수정한 문장만 바뀌고 다른 문장은 유지돼요.</p><textarea class="inp" id="sentEd">${esc(s.text)}</textarea>
-      <label class="check" style="margin-top:12px"><input type="checkbox" id="sentOk" ${s.label === "user" ? "checked" : ""}> <span>이 문장이 나의 역할을 정확히 설명합니다. <span class="muted small">(자료 출처 확인과는 별도예요)</span></span></label>`,
-      acts:[{label:"취소", fn:closeModal}, {label:"변경 저장", p:true, fn:() => {
-        const t = $("#sentEd").value.trim(); const ok = $("#sentOk").checked;
+    ui.modal = {title:"나의 역할을 정확히 적어 주세요", body:`<p class="mbody" style="font-size:15px">내가 직접 한 일이 드러나도록 고쳐 주세요. 저장하면 <span class="tag t-user">사용자 확인</span>으로 표시돼요.</p><textarea class="inp" id="sentEd">${esc(s.text)}</textarea>`,
+      acts:[{label:"취소", fn:closeModal}, {label:"저장", p:true, fn:() => {
+        const t = $("#sentEd").value.trim(); const ok = true;
         const real = c[s.part].find(x => x.id === s.id);
         if (t) real.text = t; real.label = ok ? "user" : "unverified";
         if (c.status === "approved") c.status = "changed";
@@ -1153,15 +1153,24 @@ const ACT = {
       }}]};
     renderLayer();
   },
+  okSent: d => {
+    const c = cards().find(x => x.id === S.curCard);
+    for (const p of ["S","T","A","R"]) { const x = c[p].find(y => y.id === d.id); if (x) x.label = "user"; }
+    if (c.status === "approved") c.status = "changed";
+    S.linksStale = true; S.rankStale = true; logEv("sent_ok"); save();
+    // move to the next sentence that still needs checking
+    const next = pendingSents(c)[0]; S.selSent = next ? next.id : d.id;
+    render(); toast(next ? "확인했어요. 다음 문장으로 넘어갈게요." : "모든 문장을 확인했어요.");
+  },
   exSent: d => { const c = cards().find(x => x.id === S.curCard); for (const p of ["S","T","A","R"]) { const s = c[p].find(x => x.id === d.id); if (s) s.ex = !s.ex; } if (c.status === "approved") c.status = "changed"; S.linksStale = true; S.rankStale = true; save(); render(); },
   confirmAll: d => {
     const c = cards().find(x => x.id === d.id); const list = pendingSents(c);
     if (!list.length) return;
     const NAMES = {T:"과제", A:"행동", R:"결과"};
-    ui.modal = {title:"이 문장들을 한 번에 확인할까요?", body:`<p class="mbody">확인하지 않을 문장은 체크를 해제하세요. 수정이 필요한 문장은 취소한 뒤 하나씩 고칠 수 있어요.</p>
+    ui.modal = {title:"이 문장들을 한 번에 확인할까요?", body:`<p class="mbody">내가 하지 않았거나 고쳐야 할 문장은 체크를 해제하세요.</p>
       <div class="clist">${list.map(x => `<label class="check"><input type="checkbox" class="caItem" value="${x.id}" checked><span><span class="tag t-team">${NAMES[x.part]}</span> ${esc(x.text)}</span></label>`).join("")}</div>
-      <label class="check attest"><input type="checkbox" id="caOk" data-act-change="caOk"> <span>선택한 문장이 나의 역할과 행동을 정확히 설명합니다. <span class="muted small">(자료 출처 확인과는 별도예요)</span></span></label>`,
-      acts:[{label:"취소", fn:closeModal}, {label:"선택한 문장 확인", p:true, dis:() => !ui.caOk, fn:() => {
+      <p class="mnote" style="margin-top:0">체크된 문장은 내가 직접 한 일로 <span class="tag t-user">사용자 확인</span> 표시돼요.</p>`,
+      acts:[{label:"취소", fn:closeModal}, {label:"선택한 문장 확인", p:true, fn:() => {
         const ids = [...document.querySelectorAll(".caItem:checked")].map(i => i.value);
         let n = 0;
         for (const p of ["T","A","R"]) c[p].forEach(x => { if (ids.includes(x.id)) { x.label = "user"; n++; } });

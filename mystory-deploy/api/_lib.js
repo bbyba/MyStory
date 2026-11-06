@@ -35,10 +35,10 @@ async function post(body) {
 async function chat({system, user, fast = false, maxTokens = 1500, temperature = 0.3}) {
   if (!KEY) throw new Error("FACTCHAT_API_KEY is not set on the server");
   const base = {model: fast ? MODEL_FAST : MODEL, messages: [{role: "system", content: system}, {role: "user", content: user}]};
-  let r = await post({...base, max_tokens: maxTokens, temperature});
+  let r = await post({...base, max_tokens: Math.max(maxTokens * 2, 2500), temperature});
   if (r.status === 400) {
     // some models (e.g. GPT reasoning models) reject max_tokens/temperature → retry with the newer parameter only
-    r = await post({...base, max_completion_tokens: maxTokens * 2});
+    r = await post({...base, max_completion_tokens: Math.max(maxTokens * 4, 5000)});
   }
   const raw = await r.text();
   if (!r.ok) {
@@ -46,27 +46,53 @@ async function chat({system, user, fast = false, maxTokens = 1500, temperature =
     throw new Error(`AI 게이트웨이 오류 ${r.status}${hint}`);
   }
   let j; try { j = JSON.parse(raw); } catch (e) { throw new Error("AI 게이트웨이 응답을 읽지 못했어요"); }
-  const content = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
-  const text = Array.isArray(content) ? content.map(c => c.text || "").join("") : String(content || "");
-  return {text, credits: (j.billing && j.billing.deducted_credit) || j.credits || 0};
+  const choice = (j && j.choices && j.choices[0]) || {};
+  const content = choice.message && choice.message.content;
+  const text = Array.isArray(content) ? content.map(c => (c && (c.text || (c.type === "text" && c.content))) || "").join("") : String(content || "");
+  const u = j.usage || {};
+  return {text, finish: choice.finish_reason || "", credits: (j.billing && j.billing.deducted_credit) || j.credits || 0,
+    tokens: {in: u.prompt_tokens || u.input_tokens || 0, out: u.completion_tokens || u.output_tokens || 0}};
 }
 
+function tryParse(t) {
+  try { return JSON.parse(t); } catch (e) {}
+  // common model slips: trailing commas, smart quotes around keys
+  const fixed = t.replace(/,\s*([}\]])/g, "$1").replace(/[“”]([A-Za-z_]+)[“”]\s*:/g, '"$1":');
+  try { return JSON.parse(fixed); } catch (e) {}
+  return undefined;
+}
 function parseJSON(text) {
-  const t = String(text || "").replace(/```json|```/g, "");
-  const a = t.indexOf("{"), b = t.lastIndexOf("}");
-  if (a < 0 || b <= a) throw new Error("no json");
-  return JSON.parse(t.slice(a, b + 1));
+  const t = String(text || "").replace(/```(?:json)?/gi, "").trim();
+  const end = t.lastIndexOf("}");
+  if (end < 0) throw new Error("no json");
+  // try from each "{" (handles extra text or reasoning before the JSON)
+  let from = t.indexOf("{"), tries = 0;
+  while (from >= 0 && from < end && tries < 30) {
+    const v = tryParse(t.slice(from, end + 1));
+    if (v && typeof v === "object" && !Array.isArray(v)) return v;
+    from = t.indexOf("{", from + 1); tries++;
+  }
+  throw new Error("bad json");
 }
 
 /* Ask for JSON; retry once if the model returned something that is not valid JSON. */
 async function askJSON(opts) {
-  let credits = 0, last;
-  for (let i = 0; i < 2; i++) {
-    const res = await chat(i === 0 ? opts : {...opts, user: opts.user + "\n\n[중요] 앞선 응답이 올바른 JSON이 아니었어요. 설명 없이 JSON 객체 하나만 출력하세요."});
-    credits += Number(res.credits) || 0;
-    try { const out = parseJSON(res.text); out._credits = credits; return out; } catch (e) { last = e; }
+  let credits = 0, last = null; const tokens = {in: 0, out: 0}; const started = Date.now();
+  for (let i = 0; i < 3; i++) {
+    if (i > 0 && Date.now() - started > 25000) break;   // stay inside Vercel's 60s limit
+    let o = opts;
+    if (last && last.finish === "length") o = {...opts, maxTokens: (opts.maxTokens || 1500) * 3};      // answer was cut off → allow more
+    else if (last) o = {...opts, user: opts.user + "\n\n[중요] 앞선 응답이 올바른 JSON이 아니었어요. 설명이나 코드블록 없이 { 로 시작해서 } 로 끝나는 JSON 객체 하나만 출력하세요."};
+    const res = await chat(o);
+    credits += Number(res.credits) || 0; tokens.in += res.tokens.in; tokens.out += res.tokens.out;
+    try { const out = parseJSON(res.text); out._credits = credits; out._tokens = tokens; return out; }
+    catch (e) {
+      last = res;
+      // visible in Vercel → Logs, so the cause can be checked
+      console.error(JSON.stringify({jsonError: true, attempt: i + 1, finish: res.finish, length: res.text.length, head: res.text.slice(0, 200), tail: res.text.slice(-200)}));
+    }
   }
-  throw new Error("AI 응답 형식이 올바르지 않아요");
+  throw new Error("AI 응답 형식이 올바르지 않아요" + (last && last.finish === "length" ? " (응답이 너무 길어 잘렸어요)" : ""));
 }
 
 /* ---------- small helpers ---------- */

@@ -170,7 +170,7 @@ ${sentList}
 각 역량마다, 그 역량을 가장 잘 보여주는 '본인 행동' 문장 하나를 골라 연결해 줘.
 - strength: "strong"(직접 보여줌) / "weak"(관련은 있지만 부족) / "none"(맞는 문장 없음)
 - 연구팀 결과 문장은 개인 역량의 근거가 될 수 없으니 strong으로 연결하지 마.
-- rationale: 왜 그렇게 판단했는지 한두 문장 (공고 문구와 본인 행동을 함께 언급)
+- rationale: 판단 이유 한 문장 (80자 이내, 공고 문구와 본인 행동을 함께 언급)
 - none이면 sentId와 cardId는 null.
 JSON 형식: {"links":[{"compId":"...","cardId":"...","sentId":"...","strength":"strong","rationale":"..."}]}`});
   const sents = {}; for (const c of cards || []) for (const s of c.sentences || []) sents[s.id] = {card: c.id, s};
@@ -197,10 +197,10 @@ ${(c.sentences || []).map(s => `- [${s.part}][${s.team ? "연구팀 결과" : s.
 `다음 경험 카드들을 자기소개서 소재로 비교해 줘.
 ${desc}
 
-각 카드를 다섯 기준으로 평가해. level은 "높음" / "보통" / "보완 필요" 중 하나, reason은 한 문장.
+각 카드를 다섯 기준으로 평가해. level은 "높음" / "보통" / "보완 필요" 중 하나, reason은 짧은 한 문장(50자 이내).
 - relevance(직무 관련성), contribution(개인 기여: 사용자 확인된 본인 행동이 있는지), evidence(근거: 팀 결과는 논문, 개인 행동은 답변에 연결되는지), specificity(구체성), differentiation(차별성: 판단 과정이 드러나는지)
 - 확인되지 않은 사업적 성과를 성과로 평가하지 마.
-- summary: 카드 전체에 대한 한 문장 평가
+- summary: 카드 전체에 대한 한 문장 평가 (60자 이내)
 JSON 형식: {"ranking":[{"cardId":"...","summary":"...","criteria":{"relevance":{"level":"높음","reason":"..."},"contribution":{...},"evidence":{...},"specificity":{...},"differentiation":{...}}}]}`});
   const pts = {"높음": 2, "보통": 1, "보완 필요": 0};
   const ranking = (cards || []).map(c => {

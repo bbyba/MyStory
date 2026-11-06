@@ -14,7 +14,7 @@ module.exports = async (req, res) => {
   const started = Date.now();
   try {
     const out = await TASKS[task](body.input || {});
-    console.log(JSON.stringify({task, ms: Date.now() - started, credits: out._credits}));
+    console.log(JSON.stringify({task, ms: Date.now() - started, credits: out._credits, tokens: out._tokens}));
     return res.status(200).json(out);
   } catch (e) {
     console.error(JSON.stringify({task, ms: Date.now() - started, error: String(e && e.message)}));
