@@ -14,7 +14,7 @@ module.exports = async (req, res) => {
     const r = await fetch(BASE + "/models/?type=llm", {headers: {"Authorization": "Bearer " + KEY}});
     const j = await r.json().catch(() => ({}));
     info.gatewayStatus = r.status;
-    info.models = Array.isArray(j.data) ? j.data.map(m => m.id) : j;
+    info.models = Array.isArray(j.data) ? j.data.map(m => m.pricing ? {id: m.id, pricing: m.pricing} : m.id) : j;
   } catch (e) { info.gatewayError = String(e && e.message); }
   return res.status(200).json(info);
 };

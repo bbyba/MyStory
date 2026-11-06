@@ -4,48 +4,51 @@
    Settings (Vercel → Project → Settings → Environment Variables):
      FACTCHAT_API_KEY   required. Your FactChat (llm.korea.ac.kr) API key. Never put it in index.html.
      FACTCHAT_BASE_URL  the Gateway URL shown on the API key page
-                        (default: https://factchat-cloud.mindlogic.ai/v1/gateway)
+                        (default from the KU docs: https://api.baze.co/v1/gateway)
      FACTCHAT_MODEL     model id for the main tasks (STAR card, matching, ranking)
      FACTCHAT_MODEL_FAST optional cheaper model id for simple tasks (questions, competencies, summary)
      ACCESS_CODE        optional. If set, testers must enter this code once before using the AI.
 */
 
-const BASE = (process.env.FACTCHAT_BASE_URL || "https://factchat-cloud.mindlogic.ai/v1/gateway").replace(/\/+$/, "");
+const BASE = (process.env.FACTCHAT_BASE_URL || "https://api.baze.co/v1/gateway").replace(/\/+$/, "");
 const KEY = process.env.FACTCHAT_API_KEY || "";
 const MODEL = process.env.FACTCHAT_MODEL || "claude-sonnet-5";
 const MODEL_FAST = process.env.FACTCHAT_MODEL_FAST || MODEL;
 const ACCESS_CODE = process.env.ACCESS_CODE || "";
 
 /* ---------- gateway call ---------- */
-async function chat({system, user, fast = false, maxTokens = 1500, temperature = 0.3}) {
-  if (!KEY) throw new Error("FACTCHAT_API_KEY is not set on the server");
+async function post(body) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 55000);
-  let r;
   try {
-    r = await fetch(BASE + "/chat/completions", {
+    return await fetch(BASE + "/chat/completions/", {
       method: "POST",
       signal: ctrl.signal,
       headers: {"Content-Type": "application/json", "Authorization": "Bearer " + KEY},
-      body: JSON.stringify({
-        model: fast ? MODEL_FAST : MODEL,
-        messages: [{role: "system", content: system}, {role: "user", content: user}],
-        max_tokens: maxTokens,
-        temperature
-      })
+      body: JSON.stringify(body)
     });
   } catch (e) {
     throw new Error(e.name === "AbortError" ? "AI 응답 시간이 초과됐어요" : "AI 게이트웨이에 연결하지 못했어요");
   } finally { clearTimeout(timer); }
+}
+
+async function chat({system, user, fast = false, maxTokens = 1500, temperature = 0.3}) {
+  if (!KEY) throw new Error("FACTCHAT_API_KEY is not set on the server");
+  const base = {model: fast ? MODEL_FAST : MODEL, messages: [{role: "system", content: system}, {role: "user", content: user}]};
+  let r = await post({...base, max_tokens: maxTokens, temperature});
+  if (r.status === 400) {
+    // some models (e.g. GPT reasoning models) reject max_tokens/temperature → retry with the newer parameter only
+    r = await post({...base, max_completion_tokens: maxTokens * 2});
+  }
   const raw = await r.text();
   if (!r.ok) {
-    const hint = r.status === 401 ? " (API 키 확인)" : r.status === 403 ? " (게이트웨이 사용 권한 확인)" : r.status === 404 ? " (모델 ID 또는 Base URL 확인)" : r.status === 429 ? " (호출 한도 초과)" : r.status === 402 ? " (크레딧 부족)" : "";
+    const hint = r.status === 401 ? " (API 키 확인)" : r.status === 403 ? " (무료 모델이거나 사용 권한 없음 — 모델 ID 확인)" : r.status === 404 ? " (모델 ID 또는 Base URL 확인)" : r.status === 429 ? " (호출 한도 초과)" : r.status === 402 ? " (크레딧 부족)" : "";
     throw new Error(`AI 게이트웨이 오류 ${r.status}${hint}`);
   }
   let j; try { j = JSON.parse(raw); } catch (e) { throw new Error("AI 게이트웨이 응답을 읽지 못했어요"); }
   const content = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
   const text = Array.isArray(content) ? content.map(c => c.text || "").join("") : String(content || "");
-  return {text, credits: j.credits};
+  return {text, credits: (j.billing && j.billing.deducted_credit) || j.credits || 0};
 }
 
 function parseJSON(text) {

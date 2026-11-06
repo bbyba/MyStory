@@ -39,9 +39,9 @@ drag in everything in this folder (keep the `api` folder) → **Commit**.
 | Name | Value |
 |---|---|
 | `FACTCHAT_API_KEY` | the key from step 1 |
-| `FACTCHAT_BASE_URL` | the Gateway URL from step 1 (no trailing `/`) |
-| `FACTCHAT_MODEL` | main model ID (STAR card, matching, ranking, paper analysis) |
-| `FACTCHAT_MODEL_FAST` | optional, cheaper model ID (questions, competencies, summary) |
+| `FACTCHAT_BASE_URL` | `https://api.baze.co/v1/gateway` (KU docs) — if your API key page shows a different Gateway URL, use that one. No trailing `/` |
+| `FACTCHAT_MODEL` | `claude-sonnet-5` — main model (paper analysis, STAR card, matching, ranking) |
+| `FACTCHAT_MODEL_FAST` | `claude-haiku-5-5` — cheaper model (interview questions, competencies, summary) |
 | `ACCESS_CODE` | optional but recommended, e.g. `MYSTORY2026` — testers type it once |
 
 3. **Deployments → ⋯ → Redeploy** so the new settings are used.
@@ -52,16 +52,25 @@ drag in everything in this folder (keep the `api` folder) → **Commit**.
 - `https://<your-app>.vercel.app/api/health?models=1&code=<ACCESS_CODE>` → lists the model IDs your key can call.
   If your `FACTCHAT_MODEL` is not in the list, change it and redeploy.
 - Open the app, run one full session yourself.
-- Vercel → project → **Logs**: every AI call prints its `credits`. Add them up for one session
+- Vercel → project → **Logs**: every AI call prints its `credits` (from the gateway's `billing.deducted_credit`). Add them up for one session
   (about 13 calls) and multiply by the number of testers to check it fits your 5,000 monthly credits.
 
 | Error shown in the app | Meaning → fix |
 |---|---|
 | AI 게이트웨이 오류 401 | wrong / missing key → step 3 |
-| AI 게이트웨이 오류 403 | gateway not enabled for your account → ask FactChat support |
+| AI 게이트웨이 오류 403 | free model (gpt-5-nano, SAIT) or no permission → pick another model ID |
 | AI 게이트웨이 오류 404 | wrong model ID or Base URL → step 4 |
 | AI 게이트웨이 오류 402 / 429 | credits used up / too many calls → wait or lower usage |
 | AI 응답 시간이 초과됐어요 | model too slow → try a faster model |
+
+## Keeping the key private
+
+- The key lives **only** in Vercel → Settings → Environment Variables (tick **Sensitive** when you add it).
+- It is never in `index.html`, never in the GitHub repo, never in screenshots, slides or chat.
+- The browser only talks to `/api/ai`; the server adds the key. Testers can't see it, even with developer tools.
+- The server logs never print the key.
+- Keep the GitHub repo **private**, and set `ACCESS_CODE` so strangers who find the link can't spend your credits.
+- If the key ever leaks: llm.korea.ac.kr → API Gateway → revoke it → create a new one → update it on Vercel → Redeploy.
 
 ## 5. Share with testers
 
