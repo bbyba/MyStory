@@ -37,7 +37,11 @@ Files starting with `_` in `api/` are not endpoints (Vercel convention).
 - GitHub: `bbyba/MyStory` (private), branch `main`. Vercel project `mystory-mystory-deploy`, Hobby plan, preset **Other**, no build.
 - Live: https://mystory-mystory-deploy.vercel.app  — testers use this. Add `#test` to show ⚡ test tools (Bibi only).
 - Push to `main` → Vercel redeploys automatically. Env var changes need **Redeploy**.
-- Env vars (set in Vercel, never in code):
+- **AI provider (Dec 2026): Bibi's own OpenAI account.** KU FactChat credits ran out and its free models (Solar Mini 4, SAIT 3 Pro) are not available through the API key (the `/api/health?models=1` list had 60 paid models, no free ones).
+  - `OPENAI_API_KEY` — set this and the server uses OpenAI (`https://api.openai.com/v1/chat/completions`) instead of FactChat. Sensitive; never in code.
+  - `OPENAI_MODEL` — optional, default `gpt-6-luna` ($0.10 in / $0.50 out per 1M tokens; ~9 calls ≈ $0.01 per full session). `gpt-5.6-luna` / `gpt-6-sol` are the fallbacks if quality is too low.
+  - `/api/health` returns `provider: "openai" | "factchat"`; the consent notice in the app names the matching processor.
+- FactChat env vars (only used when OPENAI_API_KEY is empty):
   - `FACTCHAT_API_KEY` — KU FactChat key (Sensitive). **Never print, log, commit, or put in index.html.**
   - `FACTCHAT_BASE_URL` = `https://api.baze.co/v1/gateway`
   - `FACTCHAT_MODEL` — leave **empty**: the server picks a free (unlimited, no-credit) model from the gateway's model list — **Solar Mini 4** first, then SAIT 3 Pro (`resolveModel()` in `_lib.js`; fallback id `solar-mini4`). Paid credits ran out in Dec 2026. Per the KU docs (모델별 크레딧 단가, Dec 2026) only Solar Mini 4 and SAIT 3 Pro are unlimited; gpt-5-nano is no longer listed.
@@ -111,14 +115,24 @@ Each server task must return the **same JSON shape as `MockAI`** in index.html (
 - `buildStarCard` gets `facts`: details are added only to actions the user said they did; the sentence cites fact IDs → `ref.paper` (shown as "논문 p.N" tag + evidence in the side panel). Numbers allowed = user's numbers + numbers in cited facts; personal Result sentences only user's numbers; team results stay team results.
 - The user can exclude facts on the result screen; excluded facts are not sent.
 
-## 3-step flow (Dec 2026 pivot) — what the app does now
+## Flow now (Dec 4, 2026): the original 6 steps, improved from the survey
+Bibi asked to keep the original 6-step flow (목표 직무 → 연구 자료 → AI 인터뷰 → 경험 카드 → 직무 연결 → 보고서). Improvements kept inside it:
+- AI 인터뷰 uses the competency engine described below (one question per required competency + rule-based "AI가 먼저 물어요" follow-ups for missing number / own part) with the live "요구 역량 확인 현황" panel. Next button = 답변 요약 보기 (old summary → card flow).
+- Every card sentence keeps `ref.tag` = the competency question it answered; `mapCompetencies` (server prompt + MockAI) prefers sentences from that competency's question.
+- MockAI.summarizeInterview / buildStarCard / mapCompetencies have a branch for this transcript shape (`isCompInterview`), else the old keyed logic.
+- 직무 연결: summary card (`mapSummaryHTML`: N/M competencies with own action + number, chips → 질문 하나 더, legend), table columns 공고의 요구 역량 | 나의 행동 | 수치로 보인 성과 (`metricFor`, never team results) | 연결.
+- 보고서 overview table: 요구 역량 | 근거 문장 | 수치로 보인 성과 | 연결.
+- The 3-step `match` view, `buildTable`, `matchRow`, `planQuestion` code still exists; only `planQuestion` is used in the flow. No timer anywhere.
+
+## (Superseded) 3-step flow (Dec 2026 pivot)
 
 - Sidebar steps: **01 채용공고** (job-input, job-review, src-select, src-result…) → **02 성과 인터뷰** (interview) → **03 역량 매칭표** (match). Old views (summary, cards, card, map, rank, report) still exist in code but the flow no longer routes to them.
 - Research material is **optional**: `src-select` has "자료 없이 시작" (`skipSource` → source kind `"none"`; the interview then asks an intro question about the research first).
 - Interview engine is client-side (`nextStep(e)` in index.html): intro (only without material) → one **main** question per active competency (AI `planQuestion`, falls back to `templateQ`) → at most one **follow-up** per competency, decided by rules, not AI: `own` when the answer has no personal-work signal (`hasOwn`), `num` when it has no measurable change (`hasMetric`). Follow-ups are shown as "AI가 먼저 물어요". `askMore` (matching table "질문 하나 더") sets `e.forceComp` → follow-up `more`.
 - Live table: right side of the interview shows each competency with a rule-based row (`ruleRow`: `actionFrom`, `metricFrom`, `levelOf`).
-- "역량별 매칭표 만들기" → `buildTable()` calls `matchRow` **in parallel** for competencies whose answers changed (`sigFor`), keeps rule rows if a call fails, sets `S.doneAt` (timer = doneAt − startedAt, shown as "완성까지 걸린 시간").
-- Matching table view `match`: stats, table (요구 역량 + 공고 문구 | 내 근거 문장 | 정량 성과 | 매칭 정도 강/중/약/보완 필요 + reason | 출처), per-row 수정 (`editRow`, user's own text allowed) and 질문 하나 더, team results card (paper findings, never in the table), cover-letter paragraph + likely questions (`makeDraft` → `draftStory` with `draftFromTable()`), copy (`tableText`), download (`matchDocHTML`, standalone HTML), print.
+- "역량별 매칭표 만들기" → `buildTable()` calls `matchRow` **in parallel** for competencies whose answers changed (`sigFor`), keeps rule rows if a call fails, sets `S.doneAt` (only used to unlock step 3; no timer is shown).
+- Sidebar step names match slide 5: 채용공고 입력 / 성과 중심 AI 인터뷰 / 역량별 매칭 결과.
+- Matching table view `match`: summary card (`matchSummaryHTML`: "N / M 요구 역량을 본인 행동과 수치로…", progress bar, chips for competencies to improve → 질문 하나 더, 강/중/약/보완 필요 legend), table (요구 역량 + 공고 문구 | 내 근거 문장 | 정량 성과 | 매칭 정도 강/중/약/보완 필요 + reason | 출처), per-row 수정 (`editRow`, user's own text allowed) and 질문 하나 더, team results card (paper findings, never in the table), cover-letter paragraph + likely questions (`makeDraft` → `draftStory` with `draftFromTable()`), copy (`tableText`), download (`matchDocHTML`, standalone HTML), print.
 - New AI tasks (server `_tasks.js` + `MockAI`):
   | task | output |
   |---|---|

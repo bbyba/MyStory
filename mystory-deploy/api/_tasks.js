@@ -62,7 +62,7 @@ ${String(jd || "").slice(0, 6000)}
 JSON 형식: {"competencies":[{"name":"...","quote":"..."}]}`});
   } catch (e) { console.error(JSON.stringify({extractCompetencies: "ai_failed", msg: String(e && e.message)})); }
   const seen = new Set();
-  let comps = arr(out && out.competencies, 6).map(c => {
+  let comps = arr(out && out.competencies, 6).filter(c => c && !NOT_SKILL.test(norm(c.name) + " " + norm(c.quote))).map(c => {
     const name = short(c && c.name, 40);
     let quote = norm(c && c.quote).replace(/^["“]|["”]$/g, "");
     if (!quote || !jdN.includes(quote)) quote = closestLine(quote + " " + name, lines) || "";
@@ -287,7 +287,7 @@ JSON 형식: {"title":"...","task":[{"text":"...","from":"개인 역할","facts"
 /* 6. competency <-> personal action matching */
 async function mapCompetencies({competencies, cards}, ctx) {
   const sentList = (cards || []).flatMap(c => (c.sentences || []).filter(s => s.part !== "S").map(s =>
-    `- sentId:${s.id} | cardId:${c.id} | ${s.part} | ${s.team ? "연구팀 결과" : s.label === "user" ? "사용자 확인" : s.label === "source" ? "논문 근거" : "확인 필요"} | ${norm(s.text)}`)).join("\n");
+    `- sentId:${s.id} | cardId:${c.id} | ${s.part} | ${s.team ? "연구팀 결과" : s.label === "user" ? "사용자 확인" : s.label === "source" ? "논문 근거" : "확인 필요"}${s.ref && s.ref.tag ? ` | 질문: ${short(s.ref.tag, 30)}` : ""} | ${norm(s.text)}`)).join("\n");
   const out = await askJSON({fast:false, maxTokens:1400, system:sys(ctx), user:
 `채용공고 요구 역량:
 ${(competencies || []).map(c => `- compId:${c.id} | ${c.name} | 공고 문구: "${norm(c.quote)}"`).join("\n")}
@@ -297,6 +297,7 @@ ${sentList}
 각 역량마다, 그 역량을 가장 잘 보여주는 '본인 행동' 문장 하나를 골라 연결해 줘.
 - strength: "strong"(직접 보여줌) / "weak"(관련은 있지만 부족) / "none"(맞는 문장 없음)
 - 연구팀 결과 문장은 개인 역량의 근거가 될 수 없으니 strong으로 연결하지 마.
+- "질문:"은 그 문장이 어떤 역량에 대한 인터뷰 질문의 답에서 나왔는지 알려 줘. 같은 역량 질문에서 나온 본인 행동을 우선해서 연결해.
 - rationale: 판단 이유 한 문장 (80자 이내, 공고 문구와 본인 행동을 함께 언급)
 - none이면 sentId와 cardId는 null.
 JSON 형식: {"links":[{"compId":"...","cardId":"...","sentId":"...","strength":"strong","rationale":"..."}]}`});

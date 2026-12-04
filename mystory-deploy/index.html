@@ -119,7 +119,8 @@ textarea.inp{min-height:110px;resize:vertical}
 .crit{display:grid;grid-template-columns:110px 80px 1fr;gap:6px 10px;font-size:14px;margin-top:10px}
 .lv{font-size:12px;font-weight:700}
 .lv.hi{color:var(--teal)}.lv.mid{color:var(--blue-t)}.lv.lo{color:var(--amber-t)}
-.map{display:grid;grid-template-columns:minmax(150px,200px) 1fr 1fr 150px;gap:12px;align-items:start;padding:14px 0;border-bottom:1px solid var(--line)}
+.map .metric,.r-table .metric{display:inline-block;background:var(--mint);color:var(--teal);font-weight:600;border-radius:8px;padding:3px 9px;font-size:13px;line-height:1.5}
+.map{display:grid;grid-template-columns:minmax(150px,210px) 1.4fr 1fr 140px;gap:12px;align-items:start;padding:14px 0;border-bottom:1px solid var(--line)}
 .map:last-child{border-bottom:0}
 .map b{overflow-wrap:anywhere}
 .map .h{font-size:12px;color:var(--muted)}
@@ -242,6 +243,15 @@ ul.clean li:last-child{border-bottom:0}
 .lmet{font-size:12.5px;margin:4px 0 0 17px;color:var(--teal);font-weight:600}
 .msg.ai.follow{background:var(--amber);border-color:#F2DDB8}
 .ivnote{font-size:12.5px;color:var(--muted);margin:10px 0 0}
+.msum .big{font-size:26px;color:var(--teal);margin-right:6px}
+.msum-top{display:flex;align-items:baseline;gap:8px;font-size:15px}
+.mbar{height:8px;background:var(--mint);border-radius:6px;margin:10px 0 14px;overflow:hidden}.mbar i{display:block;height:100%;background:var(--teal);border-radius:6px}
+.mneed{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13.5px}.mneed>span{color:var(--muted);margin-right:2px}
+.chip{border:1px solid var(--line);background:var(--white);border-radius:20px;padding:5px 12px;font-size:13px;color:var(--ink)}
+button.chip:hover{border-color:var(--teal)}.chip b{color:var(--teal);font-weight:600;margin-left:4px}
+.mdone{margin:0;font-size:14px;color:var(--teal);font-weight:500}
+.legend{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+.legend .tag{margin-left:6px}.legend .tag:first-child{margin-left:0}
 .mstats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:0 0 14px}
 .mstats .st{background:var(--white);border:1px solid var(--line);border-radius:14px;padding:14px 18px}
 .mstats b{display:block;font-size:25px;color:var(--teal);line-height:1.3}
@@ -357,7 +367,7 @@ async function detectAI(){
     const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 4000);
     const r = await fetch(CONFIG.HEALTH_ENDPOINT, {signal:ctrl.signal, cache:"no-store"}); clearTimeout(t);
     const j = r.ok ? await r.json() : null;
-    if (j && j.ok && j.configured) { CONFIG.AI_MODE = "remote"; ui.remote = {accessCode: !!j.accessCode}; }
+    if (j && j.ok && j.configured) { CONFIG.AI_MODE = "remote"; ui.remote = {accessCode: !!j.accessCode, provider: j.provider || "factchat"}; }
   } catch(e) {}
   CONFIG.TEST_FILL = CONFIG.AI_MODE === "mock" || /test/.test(location.hash);
   render();
@@ -573,6 +583,76 @@ const MockAI = {
     }).sort((a, b) => b.score - a.score);
     return {ranking};
   }
+};
+/* ---- competency interview → summary / STAR card / matching (demo AI) ---- */
+function qaPairs(transcript){
+  const out = []; let q = null;
+  for (const m of transcript || []) { if (m.role === "ai") q = m; else if (q) out.push({q, a:m}); }
+  return out;
+}
+const NEG_RE = /(아닙니다|않았|않습니다|아니었|못했)/;
+const isCompInterview = tr => (tr || []).some(m => m.role === "ai" && (m.kind === "main" || m.kind === "follow"));
+const oldSummarize = MockAI.summarizeInterview, oldStar = MockAI.buildStarCard, oldMap = MockAI.mapCompetencies;
+MockAI.summarizeInterview = input => {
+  if (!isCompInterview(input.transcript)) return oldSummarize(input);
+  const ps = qaPairs(input.transcript);
+  const sents = ps.filter(p => !p.a.unknown).flatMap(p => splitSentences(p.a.text).map(t => ({t, tag:p.q.tag})));
+  const uniq = arr => [...new Set(arr)];
+  const open = [];
+  const tags = uniq(ps.filter(p => p.q.kind === "main").map(p => p.q.tag));
+  for (const tag of tags) { const xs = ps.filter(p => p.q.tag === tag && !p.a.unknown).map(p => p.a.text);
+    if (!xs.length) open.push(`${tag} — 아직 확인되지 않음`); else if (!xs.some(hasMetric)) open.push(`${tag} — 수치로 보인 결과 확인 필요`); }
+  return {
+    actions: uniq(sents.filter(x => hasOwn(x.t) && !hasMetric(x.t) && !NEG_RE.test(x.t)).map(x => x.t)).slice(0, 6),
+    criteria: uniq(sents.filter(x => /(기준|판단|선택|비교|이유|제안|때문)/.test(x.t) && !hasMetric(x.t)).map(x => x.t)).slice(0, 3),
+    extra: uniq(sents.filter(x => hasMetric(x.t)).map(x => x.t)).slice(0, 5),
+    open
+  };
+};
+MockAI.buildStarCard = input => {
+  if (!isCompInterview(input.transcript)) return oldStar(input);
+  const {topic, sourceName, sourceKind, findings, transcript, manual, facts} = input;
+  const ps = qaPairs(transcript).filter(p => !p.a.unknown && p.a.text);
+  const S = sourceKind === "pdf" ? [{text:`${short(topic, 80)} 연구 (${sourceName})`, label:"source", ref:{type:"source", page:1, excerpt:topic}}]
+    : [{text:`${short(topic || (manual && manual.topic) || "", 80)} 연구`, label:"unverified", ref:{type:"answer", tag:"직접 입력"}}];
+  const seen = new Set(); const mk = (t, tag) => { if (seen.has(t)) return null; seen.add(t); return {text:t, label:"unverified", ref:{type:"answer", tag}}; };
+  const intro = ps.find(p => p.q.kind === "intro");
+  const T = [];
+  const firstOwn = (intro ? splitSentences(intro.a.text) : []).concat(manual && manual.role ? splitSentences(manual.role) : []).find(t => hasOwn(t) && !NEG_RE.test(t));
+  if (firstOwn) T.push(mk(firstOwn, intro ? intro.q.tag : "직접 입력"));
+  const A = [], Rp = [];
+  for (const p of ps.filter(x => x.q.kind !== "intro")) for (const t of splitSentences(p.a.text)) {
+    if (NEG_RE.test(t)) continue;
+    const it = mk(t, p.q.tag); if (!it) continue;
+    (hasMetric(t) ? Rp : A).push(it);
+  }
+  if (!T.length && A.length) T.push(A.shift());
+  const R = (findings || []).filter(f => !f.excluded).map(f => ({text:f.text, label:"source", team:true, ref:{type:"source", page:f.page, excerpt:f.excerpt}})).concat(Rp.slice(0, 6));
+  const TOPIC = {metric:/(평가|지표|f1|metric|evaluat)/i, data:/(데이터|분할|split|data)/i, training:/(학습|시드|seed|train)/i, hardware:/(gpu|학습|train)/i, model:/(모델|model)/i};
+  for (const a of A.concat(T)) { const used = (facts || []).filter(f => !f.excluded && TOPIC[f.type] && TOPIC[f.type].test(a.text)).slice(0, 2); if (used.length) a.ref.paper = used.map(f => ({id:f.id, page:f.page, text:f.text, excerpt:f.excerpt})); }
+  const gaps = [];
+  if (!Rp.length) gaps.push("본인 작업으로 달라진 점(수치)이 아직 없어요");
+  for (const p of qaPairs(transcript).filter(x => x.q.kind === "main" && x.a.unknown)) gaps.push(`${p.q.tag} — 아직 확인되지 않음`);
+  return {title: short(topic || (manual && manual.topic) || "나의 연구 경험", 120), S, T, A:A.slice(0, 7), R, gaps};
+};
+MockAI.mapCompetencies = ({competencies, cards}) => {
+  // sentences that came from a competency's own interview question are the best evidence for it
+  const links = [];
+  for (const c of competencies) {
+    let best = null;
+    for (const card of cards) for (const s of card.sentences) {
+      if (s.part === "S" || s.team) continue;
+      const fromQ = s.ref && s.ref.tag === c.name;
+      const sc = (fromQ ? 3 : 0) + hits(s.text, kwFor(c.name)) + (s.part === "A" ? 0.3 : 0) + (s.label === "user" ? 0.5 : 0);
+      if (!best || sc > best.sc) best = {sc, card, s, fromQ};
+    }
+    if (!best || best.sc < 1) { links.push({compId:c.id, cardId:null, sentId:null, strength:"none", rationale:"이 역량을 보여주는 본인 행동을 찾지 못했어요. 인터뷰에서 보완하거나 직접 연결해 보세요."}); continue; }
+    const strong = best.sc >= 3;
+    links.push({compId:c.id, cardId:best.card.id, sentId:best.s.id, strength: strong ? "strong" : "weak",
+      rationale: strong ? `공고의 "${short(c.quote, 40)}" 요구에 대한 답변에서 나온 본인 행동이에요.` + (best.s.label === "unverified" ? " 단, 이 문장은 아직 사용자 확인 전이에요." : "")
+        : `관련은 있지만 이 행동이 "${c.name}" 역량을 충분히 보여주는지 추가 확인이 필요해요.`});
+  }
+  return {links};
 };
 MockAI.planQuestion = ({comp, facts}) => {
   const kws = kwFor(comp.name).concat(tk(comp.quote));
@@ -816,10 +896,12 @@ function cleanEmptyTasks(){ const n = STORE.tasks.length; STORE.tasks = STORE.ta
 function taskName(t){ return t.name || (t.job.title ? t.job.title + " 지원" : "새 지원 작업"); }
 function taskStatus(t){
   const v = t.view;
-  if (["match", "report", "map", "rank"].includes(v)) return "매칭표 확인 중";
-  if (["interview", "summary", "cards", "card"].includes(v)) return "성과 인터뷰 진행 중";
+  if (v === "report" || v === "match") return "보고서 확인 중";
+  if (v === "map" || v === "rank") return "직무 연결 중";
+  if (v === "cards" || v === "card") return "경험 카드 검토 중";
+  if (v === "interview" || v === "summary") return "AI 인터뷰 진행 중";
   if (String(v).startsWith("src")) return "연구 자료 등록 중";
-  return "채용공고 입력 중";
+  return "목표 직무 입력 중";
 }
 function logEv(ev, data){ S.log.push({t: new Date().toISOString(), ev, view:S.view, ...(data || {})}); if (S.log.length > 400) S.log.shift(); }
 
@@ -896,7 +978,7 @@ const EN = {
   "지원 직무를 입력해 주세요.":"Please enter the job title.","채용공고 내용을 조금 더 붙여넣어 주세요.":"Please paste a bit more of the job posting.","역량을 하나 이상 남겨 주세요.":"Keep at least one competency.","직무가 바뀌어 직무 연결과 추천을 다시 검토해야 해요.":"The job changed, so job matching and recommendations need another review.",
   /* AI notice */
   "AI 처리 안내":"How AI processing works","전달 내용":"What is sent","처리 목적":"Purpose","처리업체":"Processor","보관·삭제":"Retention & deletion","채용공고, 문서 발췌, 인터뷰 답변":"Job posting, document excerpts, interview answers","요구 역량 추출, 연구 내용 정리, 후속 질문과 경험 카드 생성":"Extracting competencies, summarizing research, generating follow-up questions and experience cards",
-  "데이터 관리에서 언제든 동의 철회와 삭제를 할 수 있어요.":"You can withdraw consent or delete data any time in Data management.","현재 데모 모드예요. 입력 내용은 외부로 전송되지 않아요.":"This is demo mode. Nothing you enter is sent outside.","고려대학교 FactChat(마인드로직) API 게이트웨이를 통해 AI 모델로 전송돼요. My Story 서버는 내용을 따로 저장하지 않아요.":"Sent to an AI model through Korea University's FactChat (Mindlogic) API gateway. The My Story server does not store your content.",
+  "데이터 관리에서 언제든 동의 철회와 삭제를 할 수 있어요.":"You can withdraw consent or delete data any time in Data management.","현재 데모 모드예요. 입력 내용은 외부로 전송되지 않아요.":"This is demo mode. Nothing you enter is sent outside.","OpenAI API를 통해 AI 모델로 전송돼요. My Story 서버는 내용을 따로 저장하지 않아요.":"Sent to an AI model through the OpenAI API. The My Story server does not store your content.","고려대학교 FactChat(마인드로직) API 게이트웨이를 통해 AI 모델로 전송돼요. My Story 서버는 내용을 따로 저장하지 않아요.":"Sent to an AI model through Korea University's FactChat (Mindlogic) API gateway. The My Story server does not store your content.",
   /* step 2 */
   "나의 연구를 알려 주세요":"Tell us about your research","논문이나 공개 저장소를 추가하거나, 자료 없이 경험을 직접 적을 수 있어요.":"Add a paper or public repository, or write your experience without materials.","1 · 논문 PDF":"1 · Paper PDF","파일을 끌어 놓거나":"Drag a file here or","파일 선택":"Choose file","텍스트가 있는 PDF · 최대 20MB · 공유 권한이 있는 자료만":"Text-based PDF · up to 20 MB · only materials you may share","읽는 중…":"Reading…",
   "2 · 공개 GitHub 저장소":"2 · Public GitHub repository","공개 README·문서만 사용해요. 프로토타입에서는 저장소를 직접 불러오지 않으니, README 내용을 아래에 붙여넣어 주세요.":"Only public README files and docs are used. The prototype does not fetch repositories, so paste the README below.","@README 또는 실험 문서 내용 붙여넣기 (선택)":"Paste the README or experiment notes (optional)",
@@ -991,6 +1073,17 @@ const EN = {
   "직접 쓴 내용은 매칭표와 자기소개서 초안에 그대로 쓰여요. 사실인 내용만 적어 주세요.":"What you write is used as-is in the table and cover-letter draft. Only write what is true.","저장했어요.":"Saved.","직접 입력한 본인 행동과 정량 성과예요.":"Your own action and measurable result, entered by you.","직접 입력한 본인 행동이에요. 수치를 더하면 강한 근거가 돼요.":"Your own action, entered by you. Adding a number makes it strong.",
   "매칭표로 자기소개서 문단을 쓰고 있어요…":"Writing a cover-letter paragraph from the table…","매칭표를 복사했어요.":"Matching table copied.","근거 문장과 정량 성과는 인터뷰 답변(또는 직접 입력)에서만 가져와요. 연구팀 결과는 개인 성과로 표시하지 않아요.":"Evidence and results come only from your interview answers (or your own edits). Team results are never shown as personal achievements.",
   "논문에 보고된 결과 (연구팀 결과)":"Results reported in the paper (team results)","— 공고의 요구 역량마다 내 연구 속 근거를 정리했어요.":"— evidence from your research for each competency the posting asks for.","AI가 다음 질문을 준비하고 있어요…":"The AI is preparing the next question…",
+
+  "채용공고 입력":"Job posting","성과 중심 AI 인터뷰":"Performance-focused AI interview","역량별 매칭 결과":"Competency matching result",
+  "요구 역량을 본인 행동과 수치로 보여줄 수 있어요":"required competencies shown with your own action and a number","더 채우면 좋은 역량":"Worth adding more","＋ 질문 하나 더":"＋ Ask one more",
+  "모든 요구 역량에 본인 행동과 수치가 있어요. 아래에서 자기소개서 문단을 만들어 보세요.":"Every required competency has your own action and a number. Write a cover-letter paragraph below.",
+  "내가 한 일 + 수치":"what you did + a number","내가 한 일만 있음":"what you did, no number","내 역할이 분명하지 않음":"your role isn't clear","아직 답변 없음":"no answer yet",
+  "공고의 요구 역량":"Required competency (posting)","내가 한 일 (근거 문장)":"What you did (evidence)","수치로 보인 성과":"Measurable result",
+  "— 공고의 요구 역량마다 내 연구 속 근거를 정리했어요. 표의 문장은 그대로 자기소개서에 옮겨 쓸 수 있어요.":"— evidence from your research for each competency the posting asks for. You can copy the sentences straight into your cover letter.",
+
+  "나의 행동 (근거 문장)":"My action (evidence)","그 역량 질문에 대한 내 답변":"your answer to that competency's question","관련은 있지만 근거가 부족함":"related, but weak evidence","아직 맞는 행동이 없음":"no matching action yet",
+  "모든 요구 역량을 본인 행동과 수치로 보여줄 수 있어요. 다음 단계에서 소재를 비교해 보세요.":"Every required competency is shown with your own action and a number. Compare your stories in the next step.",
+  "직접 추가하기":"Add it myself","자료에서 확인 ·":"confirmed in the material ·","본인이 확인한 역할 ·":"role you confirmed ·","아직 확인 전 ·":"not checked yet ·","요구 역량 확인 현황":"Competency coverage",
   /* competency names & mock tags */
   "실험 설계":"Experiment design","평가·분석":"Evaluation & analysis","구현 역량":"Implementation","데이터 처리":"Data processing","연구 협업":"Research collaboration","문제 정의":"Problem definition","논문·문서화":"Papers & documentation","도메인 지식":"Domain knowledge","직무 핵심":"core job skills"
 };
@@ -1088,9 +1181,12 @@ function setLang(l){
 
 /* ============================ LAYOUT ============================ */
 const STEPS = [
-  {n:"01", label:"채용공고", views:["job-input","job-review","src-select","src-fail","src-manual","src-result"], to:"job-input", on:() => S.started, done:() => S.job.confirmed && S.exps.length > 0},
-  {n:"02", label:"성과 인터뷰", views:["interview","summary","cards","card"], to:"interview", on:() => S.exps.length > 0, done:() => !!S.doneAt},
-  {n:"03", label:"역량 매칭표", views:["match","map","rank","report"], to:"match", on:() => !!S.doneAt, done:() => !!S.doneAt}
+  {n:"01", label:"목표 직무", views:["job-input","job-review"], to:"job-input", on:() => S.started, done:() => S.job.confirmed},
+  {n:"02", label:"연구 자료", views:["src-select","src-fail","src-manual","src-result"], to:"src-select", on:() => S.job.confirmed, done:() => S.sources.some(s => s.status === "analyzed")},
+  {n:"03", label:"AI 인터뷰", views:["interview","summary"], to:"interview", on:() => S.exps.length > 0, done:() => cards().length > 0},
+  {n:"04", label:"경험 카드", views:["cards","card"], to:"cards", on:() => cards().length > 0, done:() => approved().length > 0},
+  {n:"05", label:"직무 연결", views:["map","rank"], to:"map", on:() => approved().length > 0, done:() => S.selected.length > 0},
+  {n:"06", label:"보고서", views:["report","match"], to:"report", on:() => S.selected.length > 0, done:() => S.reportVer > 0}
 ];
 const LOGO = `<svg width="26" height="26" viewBox="0 0 26 26"><rect x="3" y="2" width="16" height="21" rx="3" fill="#fff" stroke="#22675E" stroke-width="1.6"/><path d="M7 8h8M7 12h8M7 16h5" stroke="#22675E" stroke-width="1.6" stroke-linecap="round"/><circle cx="20" cy="19" r="4.5" fill="#22675E"/><circle cx="20" cy="19" r="1.8" fill="#fff"/></svg>`;
 
@@ -1214,14 +1310,13 @@ VIEWS["job-review"] = () => `
     <div class="row" style="margin-top:12px"><input class="inp" id="newComp" style="max-width:260px" placeholder="빠진 역량 직접 추가"><button class="btn sm" data-act="compAdd">추가</button></div>
   </div>
   <div class="nav"><button class="btn" data-act="go" data-to="job-input">이전 (공고 수정)</button>
-    <button class="btn p" data-act="confirmComps">다음: 연구 자료 (선택)</button></div>`;
+    <button class="btn p" data-act="confirmComps">확인 후 자료 등록</button></div>`;
 
 VIEWS["src-select"] = () => {
   const p = S.pending || {};
   return `
-  <h1>연구 자료를 추가할까요?</h1>
-  <p class="lead">선택 사항이에요. 논문이나 공개 저장소를 올리면 GPU·데이터·평가 지표 같은 세부 정보를 질문과 매칭표에 활용해요.</p>
-  <div class="card skipcard"><div><b>자료 없이 바로 인터뷰</b><div class="small muted">연구 주제를 먼저 묻고, 요구 역량별로 질문해요.</div></div><button class="btn p" data-act="skipSource">자료 없이 시작 →</button></div>
+  <h1>나의 연구를 알려 주세요</h1>
+  <p class="lead">논문이나 공개 저장소를 올리면 GPU·데이터·평가 지표 같은 세부 정보를 질문과 경험 카드에 활용해요. 자료가 없으면 경험을 직접 적어도 돼요.</p>
   ${S.sources.length ? `<div class="card soft small">등록된 자료: ${S.sources.map(s => esc(s.name) + (s.status === "analyzed" ? " ✓" : "")).join(", ")} · 새 자료를 추가하면 새 경험 카드를 만들 수 있어요.</div>` : ""}
   <div class="card">
     <h2>1 · 논문 PDF</h2>
@@ -1290,7 +1385,7 @@ VIEWS["src-result"] = () => {
   ${a.contribution ? `<div class="card soft"><h2>논문의 저자 기여 문구 <span class="tag t-source">p.${a.contribution.page}</span></h2>
     <div class="quote" data-keep>${esc(a.contribution.text)}</div>
     <p class="small muted" style="margin:0">논문이 밝힌 역할 분담이에요. 인터뷰에서 내가 실제로 한 일과 맞는지 확인해요.</p></div>` : ""}
-  <div class="nav"><button class="btn" data-act="go" data-to="src-select">이전</button><button class="btn p" data-act="startInterview" data-id="${src.id}">성과 인터뷰 시작 →</button></div>`;
+  <div class="nav"><button class="btn" data-act="go" data-to="src-select">이전</button><button class="btn p" data-act="startInterview" data-id="${src.id}">내 역할 인터뷰 시작 →</button></div>`;
 };
 
 const FKIND = {result:"수치 결과", claim:"결과 주장", contribution:"연구 기여"};
@@ -1321,7 +1416,7 @@ VIEWS["interview"] = () => {
   const lastAI = [...e.transcript].reverse().find(m => m.role === "ai");
   const prev = src.kind === "none" ? "src-select" : src.kind === "manual" ? "src-manual" : "src-result";
   return `
-  <div class="ivhead"><div><h1>성과 인터뷰</h1><p class="lead">요구 역량 ${comps.length}개를 하나씩 물어볼게요. 수치나 본인 기여가 빠지면 AI가 먼저 다시 물어요.</p></div>
+  <div class="ivhead"><div><h1>AI 인터뷰</h1><p class="lead">지원 직무의 요구 역량 ${comps.length}개를 하나씩 물어볼게요. 수치나 본인 기여가 빠지면 AI가 먼저 다시 물어요.</p></div>
     ${src.kind !== "none" ? `<button class="btn sm" data-act="showSrcInfo">연구 자료 보기</button>` : ""}</div>
   <div class="ivgrid">
     <div class="card"><div class="chat" id="chat">
@@ -1340,12 +1435,12 @@ VIEWS["interview"] = () => {
     <div class="card ivlive">${liveTableHTML()}</div>
   </div>
   <div class="nav"><button class="btn" data-act="go" data-to="${prev}">이전</button>
-    <button class="btn p" data-act="buildTable" ${answers >= 2 || e.done ? "" : "disabled"}>역량별 매칭표 만들기 →</button></div>
-  ${answers < 2 && !e.done ? `<p class="small muted" style="text-align:right">2개 이상 답변하면 매칭표를 만들 수 있어요.</p>` : ""}`;
+    <button class="btn p" data-act="toSummary" ${answers >= 3 || e.done ? "" : "disabled"}>답변 요약 보기 →</button></div>
+  ${answers < 3 && !e.done ? `<p class="small muted" style="text-align:right">3개 이상 답변하면 요약을 볼 수 있어요.</p>` : ""}`;
 };
 const LV = {strong:["강","t-strong"], partial:["중","t-user"], weak:["약","t-unv"], none:["보완 필요","t-none"]};
 function liveTableHTML(){
-  return `<div class="livehd"><b>역량별 매칭표</b><span class="small muted">답변하면 바로 채워져요</span></div>
+  return `<div class="livehd"><b>요구 역량 확인 현황</b><span class="small muted">답변하면 바로 채워져요</span></div>
   ${activeComps().map(c => { const r = rowFor(c);
     return `<div class="lrow"><div class="lname"><span class="dot ${r.level}"></span><b data-keep>${esc(c.name)}</b><span class="tag ${LV[r.level][1]}">${LV[r.level][0]}</span></div>
       ${r.sentence ? `<div class="lsent" data-keep>${esc(short(r.sentence, 90))}</div>` : `<div class="lsent muted">아직 근거 없음</div>`}
@@ -1366,17 +1461,16 @@ function introText(){
   return man && man.manual ? [man.manual.topic, man.manual.role].filter(Boolean).join(" · ") : "";
 }
 function mainSrc(){ return S.sources.find(x => x.status === "analyzed" && (x.kind === "pdf" || x.kind === "github")) || null; }
-const sigFor = c => JSON.stringify([answersFor(c.id), c.name, c.quote, ui.lang]);
+const sigFor = c => JSON.stringify([answersFor(c.id), c.name, c.quote]);
 function rowFor(c){
   const r = (S.rows || {})[c.id];
   if (r && r.sig === sigFor(c)) return r;
   return {...ruleRow(c, answersFor(c.id)), provisional:true};
 }
 function teamFindings(){ const s = mainSrc(); return s ? (s.analysis.findings || []).filter(f => !f.excluded) : []; }
-function fmtDur(ms){ const t = Math.max(0, Math.round(ms / 1000)); const m = Math.floor(t / 60), x = t % 60; return L(`${m}분 ${x}초`, `${m} min ${x} s`); }
 function matchTableHTML(standalone){
   const src = mainSrc(); const fmap = Object.fromEntries(((src && src.analysis.facts) || []).map(f => [f.id, f]));
-  return `<table class="mt"><thead><tr><th>요구 역량</th><th>내 근거 문장</th><th>정량 성과</th><th>매칭 정도</th><th>출처</th>${standalone ? "" : `<th class="acts"></th>`}</tr></thead><tbody>
+  return `<table class="mt"><thead><tr><th>공고의 요구 역량</th><th>내가 한 일 (근거 문장)</th><th>수치로 보인 성과</th><th>매칭 정도</th><th>출처</th>${standalone ? "" : `<th class="acts"></th>`}</tr></thead><tbody>
   ${activeComps().map(c => { const r = rowFor(c); const fs = (r.facts || []).map(id => fmap[id]).filter(Boolean);
     return `<tr class="lv-${r.level}"><td><b data-keep>${esc(c.name)}</b><div class="mq" data-keep>“${esc(c.quote)}”</div></td>
       <td>${r.sentence ? `<span data-keep>${esc(r.sentence)}</span>` : `<span class="muted">—</span>`}</td>
@@ -1389,19 +1483,29 @@ function matchTableHTML(standalone){
 function matchStats(){
   const rows = activeComps().map(rowFor);
   return {total: rows.length, got: rows.filter(r => r.level === "strong" || r.level === "partial").length, metrics: rows.filter(r => r.metric).length,
-    time: S.doneAt && S.startedAt ? fmtDur(S.doneAt - S.startedAt) : "—"};
+    strong: rows.filter(r => r.level === "strong").length};
+}
+function matchSummaryHTML(interactive){
+  const comps = activeComps(); const st = matchStats();
+  const need = comps.filter(c => rowFor(c).level !== "strong");
+  const pct = st.total ? Math.round(st.strong / st.total * 100) : 0;
+  return `<div class="msum">
+    <div class="msum-top"><div><b class="big">${st.strong} / ${st.total}</b> <span>요구 역량을 본인 행동과 수치로 보여줄 수 있어요</span></div></div>
+    <div class="mbar"><i style="width:${pct}%"></i></div>
+    ${need.length ? `<div class="mneed"><span>더 채우면 좋은 역량</span>${need.map(c => interactive
+        ? `<button class="chip" data-act="askMore" data-id="${c.id}"><span data-keep>${esc(c.name)}</span> · ${LV[rowFor(c).level][0]} <b>＋ 질문 하나 더</b></button>`
+        : `<span class="chip"><span data-keep>${esc(c.name)}</span> · ${LV[rowFor(c).level][0]}</span>`).join("")}</div>`
+      : `<p class="mdone">모든 요구 역량에 본인 행동과 수치가 있어요. 아래에서 자기소개서 문단을 만들어 보세요.</p>`}
+    <div class="legend"><span class="tag t-strong">강</span> 내가 한 일 + 수치 <span class="tag t-user">중</span> 내가 한 일만 있음 <span class="tag t-unv">약</span> 내 역할이 분명하지 않음 <span class="tag t-none">보완 필요</span> 아직 답변 없음</div>
+  </div>`;
 }
 VIEWS["match"] = () => {
-  const comps = activeComps(); const st = matchStats(); const team = teamFindings(); const d = S.draft;
+  const comps = activeComps(); const team = teamFindings(); const d = S.draft;
   const stale = comps.some(c => !S.rows[c.id] || S.rows[c.id].sig !== sigFor(c));
   return `
-  <div class="ivhead"><div><h1>역량별 매칭표</h1><p class="lead"><span data-keep>${esc(S.job.title)}${S.job.company ? " · " + esc(S.job.company) : ""}</span> — 공고의 요구 역량마다 내 연구 속 근거를 정리했어요.</p></div>
+  <div class="ivhead"><div><h1>역량별 매칭 결과</h1><p class="lead"><span data-keep>${esc(S.job.title)}${S.job.company ? " · " + esc(S.job.company) : ""}</span> — 공고의 요구 역량마다 내 연구 속 근거를 정리했어요. 표의 문장은 그대로 자기소개서에 옮겨 쓸 수 있어요.</p></div>
     <div class="row"><button class="btn" data-act="copyTable">표 복사</button><button class="btn p" data-act="download">다운로드</button></div></div>
-  <div class="mstats">
-    <div class="st"><b>${st.got} / ${st.total}</b><span>근거를 찾은 요구 역량</span></div>
-    <div class="st"><b>${st.metrics}</b><span>정량 성과</span></div>
-    <div class="st"><b>${st.time}</b><span>완성까지 걸린 시간</span></div>
-  </div>
+  <div class="card">${matchSummaryHTML(true)}</div>
   ${stale ? `<div class="cbar"><span>답변이 바뀐 역량이 있어요. 표를 다시 만들면 반영돼요.</span><button class="btn p sm" data-act="buildTable">매칭표 다시 만들기</button></div>` : ""}
   <div class="card mtcard">${matchTableHTML(false)}</div>
   ${team.length ? `<div class="card soft"><h2>논문에 보고된 결과 <span class="tag t-team">연구팀 결과</span></h2><ul class="xlist">${team.map(f => `<li><span data-keep>${esc(f.text)}</span> <span class="small muted">p.${f.page}</span></li>`).join("")}</ul>
@@ -1496,23 +1600,49 @@ VIEWS["card"] = () => {
     <button class="btn p" data-act="approveCard" data-id="${c.id}">${c.status === "approved" ? "검토 완료됨 ✓" : "검토 완료"}</button></div>`;
 };
 
+function metricFor(comp, l){
+  const card = l && cards().find(x => x.id === l.cardId); if (!card) return "";
+  const sn = allSentences(card).find(x => x.id === l.sentId);
+  if (sn && !sn.team && hasMetric(sn.text)) return metricFrom([sn.text]) || sn.text;
+  const r = allSentences(card).find(x => x.part === "R" && !x.team && !x.ex && x.ref && x.ref.tag === comp.name);
+  return r ? (metricFrom([r.text]) || r.text) : "";
+}
+function mapSummaryHTML(){
+  const comps = activeComps();
+  const live = c => { const l = S.links.find(x => x.compId === c.id); return l && l.status !== "rejected" ? l : null; };
+  const strong = comps.filter(c => { const l = live(c); return l && l.strength === "strong" && metricFor(c, l); });
+  const need = comps.filter(c => !strong.includes(c));
+  const pct = comps.length ? Math.round(strong.length / comps.length * 100) : 0;
+  return `<div class="card msum">
+    <div class="msum-top"><b class="big">${strong.length} / ${comps.length}</b> <span>요구 역량을 본인 행동과 수치로 보여줄 수 있어요</span></div>
+    <div class="mbar"><i style="width:${pct}%"></i></div>
+    ${need.length ? `<div class="mneed"><span>더 채우면 좋은 역량</span>${need.map(c => { const l = live(c);
+        const st = !l || l.strength === "none" ? "연결 없음" : !metricFor(c, l) ? "수치 없음" : "약한 연결";
+        return `<button class="chip" data-act="askMore" data-id="${c.id}"><span data-keep>${esc(c.name)}</span> · ${st} <b>＋ 질문 하나 더</b></button>`; }).join("")}</div>`
+      : `<p class="mdone">모든 요구 역량을 본인 행동과 수치로 보여줄 수 있어요. 다음 단계에서 소재를 비교해 보세요.</p>`}
+    <div class="legend"><span class="tag t-strong">강한 연결</span> 그 역량 질문에 대한 내 답변 <span class="tag t-weak">약한 연결</span> 관련은 있지만 근거가 부족함 <span class="tag t-none">연결 없음</span> 아직 맞는 행동이 없음</div>
+  </div>`;
+}
 VIEWS["map"] = () => {
   const comps = activeComps();
   const cmap = Object.fromEntries(approved().map(c => [c.id, c]));
   return `
   <h1>이 경험은 직무와 어떻게 연결될까요?</h1>
   <p class="lead">채용공고의 요구와 내가 한 행동을 나란히 확인하고, 맞지 않는 연결은 거절해 주세요. 연결이 없거나 다르면 직접 고를 수도 있어요.</p>
+  ${mapSummaryHTML()}
   <div class="card">
-    <div class="map" style="padding-top:0"><div class="h">요구 역량</div><div class="h">공고 문구</div><div class="h">나의 행동</div><div class="h">연결</div></div>
+    <div class="map" style="padding-top:0"><div class="h">공고의 요구 역량</div><div class="h">나의 행동 (근거 문장)</div><div class="h">수치로 보인 성과</div><div class="h">연결</div></div>
     ${comps.map(c => {
       const l = S.links.find(x => x.compId === c.id) || {strength:"none"};
       const card = cmap[l.cardId];
-      const s = card && allSentences(card).find(x => x.id === l.sentId);
-      return `<div class="map"><div><b>${esc(c.name)}</b></div><div class="small muted">“${esc(c.quote)}”</div>
-        <div class="small">${s ? `${esc(s.text)}<div class="muted" style="margin-top:2px">${esc(card.title)}</div>` : `<span class="muted">—</span>`}</div>
+      const sn = card && allSentences(card).find(x => x.id === l.sentId);
+      const met = l.status === "rejected" ? "" : metricFor(c, l);
+      return `<div class="map"><div><b data-keep>${esc(c.name)}</b><div class="small muted" style="margin-top:4px" data-keep>“${esc(c.quote)}”</div></div>
+        <div class="small">${sn ? `<span data-keep>${esc(sn.text)}</span> ${labelTag(sn)}${approved().length > 1 ? `<div class="muted" style="margin-top:4px" data-keep>${esc(card.title)}</div>` : ""}` : `<span class="muted">—</span>`}</div>
+        <div>${met ? `<span class="metric" data-keep>${esc(met)}</span>` : `<span class="small muted">수치 없음</span>`}</div>
         <div>${l.status === "rejected" ? `<span class="tag t-rej">거절됨</span>` : l.manual ? `<span class="tag t-user">직접 연결</span>` : `<span class="tag ${STR[l.strength][1]}">${STR[l.strength][0]}</span>${l.status === "accepted" ? ` <span class="small" style="color:var(--teal)">✓</span>` : ""}`}
           <div style="margin-top:6px;display:flex;flex-direction:column;gap:4px;align-items:flex-start"><button class="btn sm" data-act="linkDetail" data-id="${c.id}">상세 →</button>
-          <button class="btn sm link" data-act="editLink" data-id="${c.id}">${l.sentId && l.status !== "rejected" ? "연결 수정" : "직접 연결"}</button></div></div></div>`;
+          <button class="btn sm link" data-act="editLink" data-id="${c.id}">${l.sentId && l.status !== "rejected" ? "연결 수정" : "직접 추가하기"}</button></div></div></div>`;
     }).join("")}
   </div>
   <div class="nav"><button class="btn" data-act="go" data-to="cards">이전</button>
@@ -1612,9 +1742,11 @@ function reportHTML(standalone){
 
   const coverage = `<section class="r-sec"><h3>한눈에 보기</h3>
     <p class="r-lead">요구 역량 ${comps.length}개 중 ${covered}개가 선택한 경험과 연결됐어요.</p>
-    <table class="r-table"><thead><tr><th>요구 역량</th><th>연결된 이야기</th><th>근거 문장</th><th>연결</th></tr></thead><tbody>
+    <table class="r-table"><thead><tr><th>요구 역량</th><th>근거 문장</th><th>수치로 보인 성과</th><th>연결</th></tr></thead><tbody>
     ${comps.map(c => { const l = linkOf(c); const card = l && cmap[l.cardId]; const sn = card && allSentences(card).find(x => x.id === l.sentId);
-      return `<tr class="${l ? "" : "r-miss"}"><td><b data-keep>${esc(c.name)}</b></td><td data-keep>${card ? esc(card.title) : "—"}</td><td data-keep>${sn ? esc(sn.text) : `<span class="r-muted">${"보완 필요: 인터뷰나 직접 연결로 채워 주세요"}</span>`}</td>
+      const met = l ? metricFor(c, l) : "";
+      return `<tr class="${l ? "" : "r-miss"}"><td><b data-keep>${esc(c.name)}</b></td><td>${sn ? `<span data-keep>${esc(sn.text)}</span>${selected.length > 1 ? `<div class="r-sub" data-keep>${esc(card.title)}</div>` : ""}` : `<span class="r-muted">보완 필요: 인터뷰나 직접 연결로 채워 주세요</span>`}</td>
+        <td>${met ? `<span class="metric" data-keep>${esc(met)}</span>` : `<span class="r-muted">수치 없음</span>`}</td>
         <td>${l ? (l.manual ? `<span class="tag t-user">직접 연결</span>` : `<span class="tag ${STR[l.strength][1]}">${STR[l.strength][0]}</span>`) : `<span class="tag t-unv">보완 필요</span>`}</td></tr>`; }).join("")}
     </tbody></table></section>`;
 
@@ -1663,7 +1795,7 @@ function reportHTML(standalone){
     <p>문단 초안은 AI가 경험 카드의 문장만으로 쓴 초안이에요. 내 말투로 다듬고, 연구팀 결과를 개인 성과로 표현하지 않았는지 꼭 확인하세요.</p></footer>`;
   return cover + coverage + stories + foot;
 }
-const REPORT_CSS = `body{font-family:'Noto Sans KR',-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:#1F2A28;line-height:1.7;max-width:820px;margin:32px auto;padding:0 24px}
+const REPORT_CSS = `.metric{display:inline-block;background:#E5F1EC;color:#22675E;font-weight:700;border-radius:6px;padding:1px 7px}body{font-family:'Noto Sans KR',-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:#1F2A28;line-height:1.7;max-width:820px;margin:32px auto;padding:0 24px}
 a{color:#22675E}.tag{display:inline-block;font-size:11px;border-radius:5px;padding:0 6px;font-weight:600;white-space:nowrap}
 .t-source,.t-strong{background:#E5F1EC;color:#22675E}.t-user{background:#E8EFFB;color:#2D4F8A}.t-unv,.t-weak{background:#FDF3E3;color:#8A5A12}.t-team,.t-none{background:#EEE;color:#555}
 .r-cover{border-bottom:3px solid #22675E;padding-bottom:14px;margin-bottom:18px}.r-kicker{font-size:12px;color:#6B7774;letter-spacing:.04em}.r-title{font-size:24px;margin:4px 0 10px}
@@ -1724,7 +1856,7 @@ function draftFromTable(){
 function tableText(){
   const st = matchStats(); const lines = [];
   lines.push(`[${tr("역량별 매칭표")}] ${S.job.title}${S.job.company ? " · " + S.job.company : ""}`);
-  lines.push(`${tr("근거를 찾은 요구 역량")} ${st.got}/${st.total} · ${tr("정량 성과")} ${st.metrics}`);
+  lines.push(`${tr("강")} ${st.strong}/${st.total} — ${tr("요구 역량을 본인 행동과 수치로 보여줄 수 있어요")}`);
   activeComps().forEach((c, i) => { const r = rowFor(c);
     lines.push("", `${i + 1}. ${c.name} (${tr("공고 문구")}: "${c.quote}")`,
       `   ${tr("내 근거 문장")}: ${r.sentence || "—"}`, `   ${tr("정량 성과")}: ${r.metric || tr("수치 없음")}`, `   ${tr("매칭 정도")}: ${tr(LV[r.level][0])} — ${r.reason || ""}`); });
@@ -1733,18 +1865,20 @@ function tableText(){
   if (S.draft && S.draft.paragraph) { lines.push("", `[${tr("자기소개서 문단 초안")}]`, S.draft.paragraph); (S.draft.questions || []).forEach((q, i) => lines.push(`Q${i + 1}. ${q.q}${q.tip ? " — " + q.tip : ""}`)); }
   return lines.join("\n");
 }
-const MATCH_CSS = `.mstats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 16px}.mstats .st{border:1px solid #E3E6E1;border-radius:10px;padding:10px 14px}.mstats b{display:block;font-size:22px;color:#22675E}.mstats span{font-size:12px;color:#6B7774}
+const MATCH_CSS = `.msum{border:1px solid #E3E6E1;border-radius:10px;padding:12px 16px;margin:0 0 16px}.msum .big{font-size:22px;color:#22675E;margin-right:6px}.mbar{height:7px;background:#E5F1EC;border-radius:6px;margin:8px 0 10px;overflow:hidden}.mbar i{display:block;height:100%;background:#22675E}
+.mneed{font-size:12.5px}.mneed>span{color:#6B7774;margin-right:6px}.chip{display:inline-block;border:1px solid #E3E6E1;border-radius:14px;padding:2px 10px;margin:2px 4px 2px 0}.mdone{margin:0;color:#22675E}.legend{margin-top:10px;font-size:11.5px;color:#6B7774}.t-user{background:#E8EFFB;color:#2D4F8A}.t-unv{background:#FDF3E3;color:#8A5A12}.t-none{background:#EEE;color:#555}
+.mstats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 16px}.mstats .st{border:1px solid #E3E6E1;border-radius:10px;padding:10px 14px}.mstats b{display:block;font-size:22px;color:#22675E}.mstats span{font-size:12px;color:#6B7774}
 .mt{width:100%;border-collapse:collapse;font-size:13px}.mt th{text-align:left;background:#E5F1EC;padding:7px 8px;font-weight:700}.mt td{border-bottom:1px solid #E3E6E1;padding:9px 8px;vertical-align:top}
 .mt .mq,.mt .mr{font-size:11.5px;color:#6B7774;margin-top:3px}.mt .metric{display:inline-block;background:#E5F1EC;color:#22675E;font-weight:700;border-radius:6px;padding:1px 7px}.mt tr.lv-none td,.mt tr.lv-weak td{background:#FFFBF3}.muted{color:#8A9693}.small{font-size:12px}
 .t-strong{background:#E5F1EC;color:#22675E}.xlist{padding-left:18px}.r-q{padding-left:20px}
 @media print{.mt tr{break-inside:avoid}}`;
 function matchDocHTML(){
-  const st = matchStats(); const pp = prof(), who = [pp.name, pp.school, pp.major, pp.degree].filter(Boolean).join(" · ");
+  const pp = prof(), who = [pp.name, pp.school, pp.major, pp.degree].filter(Boolean).join(" · ");
   const date = new Date().toLocaleDateString(ui.lang === "en" ? "en-US" : "ko-KR"); const team = teamFindings(); const d = S.draft;
   return `<header class="r-cover"><div class="r-kicker">My Story · 역량별 매칭표 · ${esc(date)}</div>
     <h2 class="r-title" data-keep>${esc(S.job.title || "R&D")}${S.job.company ? " · " + esc(S.job.company) : ""}</h2>
     <dl class="r-meta">${who ? `<dt>지원자</dt><dd data-keep>${esc(who)}</dd>` : ""}${S.job.url ? `<dt>채용공고</dt><dd><a href="${esc(S.job.url)}">${esc(S.job.url)}</a></dd>` : ""}</dl></header>
-  <div class="mstats"><div class="st"><b>${st.got} / ${st.total}</b><span>근거를 찾은 요구 역량</span></div><div class="st"><b>${st.metrics}</b><span>정량 성과</span></div><div class="st"><b>${st.time}</b><span>완성까지 걸린 시간</span></div></div>
+  ${matchSummaryHTML(false)}
   ${matchTableHTML(true)}
   ${team.length ? `<h4>논문에 보고된 결과 (연구팀 결과)</h4><ul class="xlist">${team.map(f => `<li><span data-keep>${esc(f.text)}</span> · p.${f.page}</li>`).join("")}</ul>` : ""}
   ${d && d.paragraph ? `<h4>자기소개서 문단 초안</h4><div class="r-draft" data-keep>${esc(d.paragraph)}</div>${(d.questions || []).length ? `<h4>면접 대비 예상 질문</h4><ol class="r-q">${d.questions.map(q => `<li><span data-keep>${esc(q.q)}</span>${q.tip ? `<div class="r-sub" data-keep>${esc(q.tip)}</div>` : ""}</li>`).join("")}</ol>` : ""}` : ""}
@@ -1753,7 +1887,7 @@ function matchDocHTML(){
 
 /* ============================ ACTIONS ============================ */
 const ACT = {
-  step: d => { const to = STEPS[+d.i].to; if (to === "interview" && !exp() && S.exps[0]) S.curExp = S.exps[0].id; go(to); },
+  step: async d => { const to = STEPS[+d.i].to; if (to === "interview" && !exp() && S.exps[0]) S.curExp = S.exps[0].id; if (to === "report") await ensureDrafts(false); go(to === "interview" && exp() && exp().summary && exp().done ? "summary" : to); },
   go: d => go(d.to),
   back: () => go(S.prevView && S.prevView !== "data" ? S.prevView : "job-input"),
   home: () => { if (!ui.busy) go("start"); },
@@ -1807,7 +1941,7 @@ const ACT = {
   startNew: () => { S = freshState(); S.started = true; S.startedAt = Date.now(); STORE.tasks.push(S); logEv("start", {demo:false}); go("job-input"); },
   resume: d => { const t = STORE.tasks.find(x => x.id === d.id); if (!t) return; S = t; logEv("resume"); go(S.view && S.view !== "start" ? S.view : "job-input"); },
   consentInfo: () => {
-    ui.drawer = {title:"AI 처리 안내", html:`<dl class="kv" style="margin-top:12px"><dt>전달 내용</dt><dd>채용공고, 문서 발췌, 인터뷰 답변</dd><dt>처리 목적</dt><dd>요구 역량 추출, 연구 내용 정리, 후속 질문과 경험 카드 생성</dd><dt>처리업체</dt><dd>${CONFIG.AI_MODE === "remote" ? "고려대학교 FactChat(마인드로직) API 게이트웨이를 통해 AI 모델로 전송돼요. My Story 서버는 내용을 따로 저장하지 않아요." : "현재 데모 모드예요. 입력 내용은 외부로 전송되지 않아요."}</dd><dt>보관·삭제</dt><dd>데이터 관리에서 언제든 동의 철회와 삭제를 할 수 있어요.</dd></dl>`};
+    ui.drawer = {title:"AI 처리 안내", html:`<dl class="kv" style="margin-top:12px"><dt>전달 내용</dt><dd>채용공고, 문서 발췌, 인터뷰 답변</dd><dt>처리 목적</dt><dd>요구 역량 추출, 연구 내용 정리, 후속 질문과 경험 카드 생성</dd><dt>처리업체</dt><dd>${CONFIG.AI_MODE !== "remote" ? "현재 데모 모드예요. 입력 내용은 외부로 전송되지 않아요." : ui.remote && ui.remote.provider === "openai" ? "OpenAI API를 통해 AI 모델로 전송돼요. My Story 서버는 내용을 따로 저장하지 않아요." : "고려대학교 FactChat(마인드로직) API 게이트웨이를 통해 AI 모델로 전송돼요. My Story 서버는 내용을 따로 저장하지 않아요."}</dd><dt>보관·삭제</dt><dd>데이터 관리에서 언제든 동의 철회와 삭제를 할 수 있어요.</dd></dl>`};
     renderLayer();
   },
   analyzeJD: async () => {
@@ -1907,7 +2041,7 @@ const ACT = {
   },
   makeCard: async () => {
     const e = exp(); const src = srcOf(e);
-    const out = await runAI("buildStarCard", {topic:src.analysis.topic, sourceName:src.name, sourceKind:src.kind, findings:src.analysis.findings, facts:(src.analysis.facts || []).filter(f => !f.excluded), overview:src.analysis.overview || null, transcript:e.transcript, manual:src.manual}, "STAR 경험 카드를 만들고 있어요…");
+    const out = await runAI("buildStarCard", {topic:src.analysis.topic || introText() || S.job.title, sourceName:src.name, sourceKind:src.kind, findings:src.analysis.findings, facts:(src.analysis.facts || []).filter(f => !f.excluded), overview:src.analysis.overview || null, transcript:e.transcript, manual:src.manual}, "STAR 경험 카드를 만들고 있어요…");
     if (!out) return;
     const id = e.card ? e.card.id : uid("k");
     const tagIds = arr => arr.map(s => ({...s, id:uid("t")}));
@@ -2241,7 +2375,7 @@ async function askNext(extra){
   if (extra && !e.forceComp) { const weak = activeComps().find(c => rowFor(c).level !== "strong"); if (weak) e.forceComp = weak.id; }
   const st = nextStep(e); const comps = activeComps();
   if (st.kind === "done") {
-    if (!e.done) e.transcript.push({role:"ai", key:"done", kind:"done", tag:L("정리", "Wrap-up"), text:L("요구 역량을 모두 확인했어요. ‘역량별 매칭표 만들기’를 눌러 결과를 확인하세요.", "All required competencies are covered. Press “Build matching table” to see the result.")});
+    if (!e.done) e.transcript.push({role:"ai", key:"done", kind:"done", tag:L("정리", "Wrap-up"), text:L("요구 역량을 모두 확인했어요. ‘답변 요약 보기’에서 내용을 확인하고 경험 카드를 만들어 보세요.", "All required competencies are covered. Check “View answer summary” and create your experience card.")});
     e.done = true; save(); render(); scrollChat(); return;
   }
   e.done = false;
@@ -2271,7 +2405,7 @@ async function sendAnswer(unknown){
   e.transcript.push({role:"me", text, unknown, key:lastAI && lastAI.key});
   e.draft = ""; if (ta) ta.value = "";
   logEv("answer", {unknown, len:text.length});
-  save();
+  S.linksStale = true; S.rankStale = true; save();
   await askNext(false);
 }
 async function buildTable(){

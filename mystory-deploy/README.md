@@ -35,7 +35,19 @@ drag in everything in this folder (keep the `api` folder) → **Commit**.
 
 1. vercel.com → log in with GitHub → **Add New… → Project** → pick the repo → **Deploy**.
    (Framework preset: **Other**. No build command.)
-2. Project → **Settings → Environment Variables**, add:
+2. Project → **Settings → Environment Variables**, add either **A** or **B**.
+
+**A. Your own OpenAI account (current setup)**
+
+| Name | Value |
+|---|---|
+| `OPENAI_API_KEY` | your key from platform.openai.com → API keys (tick **Sensitive**) |
+| `OPENAI_MODEL` | optional — default `gpt-6-luna` (cheapest current model, about $0.01 per full session) |
+| `ACCESS_CODE` | recommended, e.g. `MYSTORY2026` — testers type it once |
+
+When `OPENAI_API_KEY` is set, the FactChat variables below are ignored.
+
+**B. KU FactChat gateway**
 
 | Name | Value |
 |---|---|
