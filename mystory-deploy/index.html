@@ -41,7 +41,8 @@ a{color:var(--teal)}
 .side .sub:hover,.step:not(:disabled):hover{background:rgba(255,255,255,.6)}
 main{min-width:0;display:flex;flex-direction:column}
 .top{display:flex;justify-content:space-between;align-items:center;padding:16px 36px;border-bottom:1px solid var(--line);background:var(--cream);position:sticky;top:0;z-index:5}
-.crumb{font-size:14.5px;color:var(--muted)}
+.crumb{font-size:14.5px;color:var(--muted);min-width:0}
+.linkrow{display:flex;gap:8px;align-items:center}.linkrow .inp{flex:1;min-width:0}.linkrow .btn{white-space:nowrap}
 .crumb b{color:var(--ink);font-weight:500}
 .saved{font-size:12.5px;font-weight:500;background:var(--mint);color:var(--teal);padding:4px 14px;border-radius:20px}
 .content{padding:34px 36px 48px;width:100%}
@@ -89,6 +90,13 @@ textarea.inp{min-height:110px;resize:vertical}
 .comp .q{flex:1;color:var(--muted);font-size:14px}
 .comp.off{opacity:.45}
 .comp.off .nm{text-decoration:line-through}
+.comp.cr{display:grid;grid-template-columns:minmax(150px,200px) minmax(0,1fr) auto;gap:8px 20px;padding:16px 0}
+.cr .crn{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0}.cr .crn .nm{min-width:0;max-width:none}.cr .crn .inp{width:100%}
+.cr .crb{min-width:0}.cr .crb .q{color:var(--ink);font-size:14.5px;line-height:1.55}
+.cr .kws{margin-top:8px;display:flex;flex-wrap:wrap;gap:4px}.cr .kws .kw{margin:0}
+.cr .ev{margin-top:6px;font-size:13px;color:var(--muted);line-height:1.5}.cr .ev>span:first-child{font-weight:600;color:#55625F;margin-right:2px}
+.cr .cra{display:flex;flex-direction:column;gap:6px;align-items:stretch}
+@media (max-width:760px){.comp.cr{grid-template-columns:1fr}.cr .crn{flex-direction:row;align-items:center;flex-wrap:wrap}.cr .cra{flex-direction:row}}
 .drop{border:2px dashed var(--mint-2);border-radius:var(--r);padding:22px;text-align:center;background:var(--white);color:var(--muted)}
 .drop.over{border-color:var(--teal);background:var(--mint)}
 .file{display:flex;align-items:center;gap:10px;background:var(--mint);border-radius:9px;padding:8px 12px;margin-top:10px;font-size:14px}
@@ -120,7 +128,7 @@ textarea.inp{min-height:110px;resize:vertical}
 .lv{font-size:12px;font-weight:700}
 .lv.hi{color:var(--teal)}.lv.mid{color:var(--blue-t)}.lv.lo{color:var(--amber-t)}
 .map .metric,.r-table .metric{display:inline-block;background:var(--mint);color:var(--teal);font-weight:600;border-radius:8px;padding:3px 9px;font-size:13px;line-height:1.5}
-.map{display:grid;grid-template-columns:minmax(150px,210px) 1.4fr 1fr 140px;gap:12px;align-items:start;padding:14px 0;border-bottom:1px solid var(--line)}
+.map{display:grid;grid-template-columns:minmax(190px,1.1fr) 1.5fr minmax(150px,.9fr) 130px;gap:14px 20px;align-items:start;padding:14px 0;border-bottom:1px solid var(--line)}
 .map:last-child{border-bottom:0}
 .map b{overflow-wrap:anywhere}
 .map .h{font-size:12px;color:var(--muted)}
@@ -295,7 +303,8 @@ button.chip:hover{border-color:var(--teal)}.chip b{color:var(--teal);font-weight
   .logo{padding:4px 8px;width:100%}
   .step{width:auto;padding:6px 8px;font-size:13px}
   .content{padding:20px 16px}
-  .top{padding:12px 16px}
+  .top{padding:12px 16px;flex-wrap:wrap;gap:8px}.top .crumb{flex:1 1 100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .linkrow{flex-direction:column;align-items:stretch}.linkrow .btn{align-self:flex-start}
   .grid2,.grid3,.split,.map{grid-template-columns:1fr}
   .msg{max-width:92%}
   .sticky{position:static}
@@ -982,7 +991,7 @@ const EN = {
   "AI 처리 안내":"How AI processing works","전달 내용":"What is sent","처리 목적":"Purpose","처리업체":"Processor","보관·삭제":"Retention & deletion","채용공고, 문서 발췌, 인터뷰 답변":"Job posting, document excerpts, interview answers","요구 역량 추출, 연구 내용 정리, 후속 질문과 경험 카드 생성":"Extracting competencies, summarizing research, generating follow-up questions and experience cards",
   "데이터 관리에서 언제든 동의 철회와 삭제를 할 수 있어요.":"You can withdraw consent or delete data any time in Data management.","현재 데모 모드예요. 입력 내용은 외부로 전송되지 않아요.":"This is demo mode. Nothing you enter is sent outside.","OpenAI API를 통해 AI 모델로 전송돼요. My Story 서버는 내용을 따로 저장하지 않아요.":"Sent to an AI model through the OpenAI API. The My Story server does not store your content.","고려대학교 FactChat(마인드로직) API 게이트웨이를 통해 AI 모델로 전송돼요. My Story 서버는 내용을 따로 저장하지 않아요.":"Sent to an AI model through Korea University's FactChat (Mindlogic) API gateway. The My Story server does not store your content.",
   /* step 2 */
-  "나의 연구를 알려 주세요":"Tell us about your research","논문이나 공개 저장소를 추가하거나, 자료 없이 경험을 직접 적을 수 있어요.":"Add a paper or public repository, or write your experience without materials.","1 · 논문 PDF":"1 · Paper PDF","필수·업무":"Required","우대":"Preferred"," 보여줄 근거: ":" Evidence to show: ","내 문장에 있음":"In your sentence","1 · 논문·학위논문 파일 또는 링크":"1 · Paper or thesis file, or a link","PDF · Word(.docx) · 텍스트(.txt, .md) · 최대 40MB · 공유 권한이 있는 자료만":"PDF · Word (.docx) · text (.txt, .md) · up to 40 MB · only materials you may share","링크 불러오기":"Load link","또는 논문 링크 (arXiv, ACL Anthology, OpenReview, Google Drive, PDF 주소)":"or a paper link (arXiv, ACL Anthology, OpenReview, Google Drive, PDF URL)","공개 저장소의 README를 자동으로 불러와요. 필요하면 실험 문서 내용을 아래에 더 붙여넣을 수 있어요.":"The public repository's README is loaded automatically. You can paste more experiment notes below.","데모 모드에서는 저장소를 직접 불러오지 않으니, README 내용을 아래에 붙여넣어 주세요.":"Demo mode does not load repositories, so paste the README below.","README 또는 실험 문서 내용 붙여넣기":"Paste the README or experiment notes","PDF가 아닌 자료라 p. 번호는 약 3,500자 단위의 구간 번호예요. “원문 보기”로 위치를 확인할 수 있어요.":"This is not a PDF, so “p.” numbers are parts of about 3,500 characters. Use “View source” to see the spot.","링크에서 논문을 불러오지 못했어요":"Could not load the paper from the link","README 내용이 없어요":"The README is empty","README를 불러오고 있어요…":"Loading the README…","논문을 불러오고 있어요… (긴 PDF는 20초쯤 걸려요)":"Loading the paper… (long PDFs take about 20 seconds)","이 형식은 아직 읽을 수 없어요":"This format can't be read yet","PDF로 저장(내보내기)해서 올려 주세요.":"Save (export) it as a PDF and upload that.","PDF·Word·텍스트 파일만 올릴 수 있어요":"Only PDF, Word or text files can be uploaded","파일을 끌어 놓거나":"Drag a file here or","파일 선택":"Choose file","텍스트가 있는 PDF · 최대 20MB · 공유 권한이 있는 자료만":"Text-based PDF · up to 20 MB · only materials you may share","읽는 중…":"Reading…",
+  "나의 연구를 알려 주세요":"Tell us about your research","논문이나 공개 저장소를 추가하거나, 자료 없이 경험을 직접 적을 수 있어요.":"Add a paper or public repository, or write your experience without materials.","1 · 논문 PDF":"1 · Paper PDF","필수·업무":"Required","우대":"Preferred","보여줄 근거":"Evidence to show","내 문장에 있음":"In your sentence","1 · 논문·학위논문 파일 또는 링크":"1 · Paper or thesis file, or a link","PDF · Word(.docx) · 텍스트(.txt, .md) · 최대 40MB · 공유 권한이 있는 자료만":"PDF · Word (.docx) · text (.txt, .md) · up to 40 MB · only materials you may share","링크 불러오기":"Load link","또는 논문 링크 (arXiv, ACL Anthology, OpenReview, Google Drive, PDF 주소)":"or a paper link (arXiv, ACL Anthology, OpenReview, Google Drive, PDF URL)","공개 저장소의 README를 자동으로 불러와요. 필요하면 실험 문서 내용을 아래에 더 붙여넣을 수 있어요.":"The public repository's README is loaded automatically. You can paste more experiment notes below.","데모 모드에서는 저장소를 직접 불러오지 않으니, README 내용을 아래에 붙여넣어 주세요.":"Demo mode does not load repositories, so paste the README below.","README 또는 실험 문서 내용 붙여넣기":"Paste the README or experiment notes","PDF가 아닌 자료라 p. 번호는 약 3,500자 단위의 구간 번호예요. “원문 보기”로 위치를 확인할 수 있어요.":"This is not a PDF, so “p.” numbers are parts of about 3,500 characters. Use “View source” to see the spot.","링크에서 논문을 불러오지 못했어요":"Could not load the paper from the link","README 내용이 없어요":"The README is empty","README를 불러오고 있어요…":"Loading the README…","논문을 불러오고 있어요… (긴 PDF는 20초쯤 걸려요)":"Loading the paper… (long PDFs take about 20 seconds)","이 형식은 아직 읽을 수 없어요":"This format can't be read yet","PDF로 저장(내보내기)해서 올려 주세요.":"Save (export) it as a PDF and upload that.","PDF·Word·텍스트 파일만 올릴 수 있어요":"Only PDF, Word or text files can be uploaded","파일을 끌어 놓거나":"Drag a file here or","파일 선택":"Choose file","텍스트가 있는 PDF · 최대 20MB · 공유 권한이 있는 자료만":"Text-based PDF · up to 20 MB · only materials you may share","읽는 중…":"Reading…",
   "2 · 공개 GitHub 저장소":"2 · Public GitHub repository","공개 README·문서만 사용해요. 프로토타입에서는 저장소를 직접 불러오지 않으니, README 내용을 아래에 붙여넣어 주세요.":"Only public README files and docs are used. The prototype does not fetch repositories, so paste the README below.","@README 또는 실험 문서 내용 붙여넣기 (선택)":"Paste the README or experiment notes (optional)",
   "논문이나 공개 자료가 없나요?":"No paper or public material?","문제·역할·행동을 직접 적고 인터뷰를 시작할 수 있어요.":"Write the problem, your role and actions, and start the interview.","3 · 직접 경험 입력 →":"3 · Enter experience manually →","처리 안내 확인":"Review processing notice",
   "선택한 자료를 분석할까요?":"Analyze the selected material?","선택 자료":"Selected material","연구 내용 추출 및 후속 질문 생성":"Extract research content and generate follow-up questions","문서 발췌, 채용공고, 입력한 답변":"Document excerpts, job posting, your answers","처리업체 · 보관 · 삭제 안내 보기 →":"Processor · retention · deletion details →","공유·처리 권한이 있는 자료이며, 안내 내용을 확인했습니다.":"I have the right to share and process this material, and I've read the notice.","분석 시작":"Start analysis",
@@ -1291,7 +1300,7 @@ VIEWS["job-input"] = () => `
       <div class="field"><label class="f">회사명 <small>선택</small></label><input class="inp" data-bind="job.company" value="${esc(S.job.company)}" placeholder="예: 넥스트비전"></div>
     </div>
     <div class="field"><label class="f">채용공고 링크 <small>선택 · 링크로 공고 내용을 불러올 수 있어요</small></label>
-      <div class="row" style="flex-wrap:nowrap"><input class="inp" data-bind="job.url" id="jdUrl" value="${esc(S.job.url || "")}" placeholder="https://… (사람인, 원티드, 회사 채용 페이지 등)">
+      <div class="linkrow"><input class="inp" data-bind="job.url" id="jdUrl" value="${esc(S.job.url || "")}" placeholder="https://… (사람인, 원티드, 회사 채용 페이지 등)">
       <button class="btn" data-act="fetchJD" style="white-space:nowrap">공고 불러오기</button></div>
       ${S.job.urlNote ? `<div class="small ${S.job.urlOk ? "ok-note" : "warn-note"}" style="margin-top:6px">${esc(S.job.urlNote)}</div>` : ""}</div>
     <div class="field"><label class="f">채용공고 붙여넣기 <small>담당 업무·자격 요건 부분을 붙여넣어 주세요</small></label>
@@ -1305,11 +1314,13 @@ VIEWS["job-review"] = () => `
   <h1>이 역량을 기준으로 정리할게요</h1>
   <p class="lead">채용공고의 문구와 맞는지 확인하고, 표현을 수정하거나 맞지 않는 역량은 제외해 주세요.</p>
   <div class="card">
-    ${S.job.competencies.map(c => `<div class="comp ${c.off ? "off" : ""}">
-      ${c.editing ? `<input class="inp" style="max-width:220px" id="ed-${c.id}" value="${esc(c.name)}">` : `<div class="nm">${esc(c.name)} <span class="tag ${c.type === "preferred" ? "t-unv" : "t-user"}">${c.type === "preferred" ? "우대" : "필수·업무"}</span></div>`}
-      <div class="q">“${esc(c.quote)}”</div>
-      ${(c.keywords || []).length || c.evidence ? `<div class="small" style="margin-top:4px">${(c.keywords || []).map(k => `<span class="kw" data-keep>${esc(k)}</span>`).join("")}${c.evidence ? `<span class="muted"> 보여줄 근거: <span data-keep>${esc(c.evidence)}</span></span>` : ""}</div>` : ""}
-      <div class="row">
+    ${S.job.competencies.map(c => `<div class="comp cr ${c.off ? "off" : ""}">
+      <div class="crn">${c.editing ? `<input class="inp" id="ed-${c.id}" value="${esc(c.name)}">` : `<div class="nm">${esc(c.name)}</div>`}
+        <span class="tag ${c.type === "preferred" ? "t-unv" : "t-user"}">${c.type === "preferred" ? "우대" : "필수·업무"}</span></div>
+      <div class="crb"><div class="q">“${esc(c.quote)}”</div>
+        ${(c.keywords || []).length ? `<div class="kws">${c.keywords.map(k => `<span class="kw" data-keep>${esc(k)}</span>`).join("")}</div>` : ""}
+        ${c.evidence ? `<div class="ev"><span>보여줄 근거</span> <span data-keep>${esc(c.evidence)}</span></div>` : ""}</div>
+      <div class="cra">
         ${c.editing ? `<button class="btn sm p" data-act="compSave" data-id="${c.id}">저장</button>` : `<button class="btn sm" data-act="compEdit" data-id="${c.id}">수정</button>`}
         <button class="btn sm" data-act="compToggle" data-id="${c.id}">${c.off ? "다시 포함" : "제외"}</button>
       </div></div>`).join("")}
@@ -1329,14 +1340,14 @@ VIEWS["src-select"] = () => {
     <div class="drop" id="drop">파일을 끌어 놓거나 <button class="btn sm" data-act="pickFile">파일 선택</button>
       <div class="small" style="margin-top:6px">PDF · Word(.docx) · 텍스트(.txt, .md) · 최대 40MB · 공유 권한이 있는 자료만</div></div>
     <input type="file" id="fileIn" accept="application/pdf,.pdf,.docx,.txt,.md,.markdown,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="display:none">
-    <div class="row" style="margin-top:10px;flex-wrap:nowrap"><input class="inp" id="srcUrl" style="flex:1" placeholder="또는 논문 링크 (arXiv, ACL Anthology, OpenReview, Google Drive, PDF 주소)" value="${p.kind === "pdf" && p.url ? esc(p.url) : ""}"><button class="btn sm" data-act="fetchSource" style="white-space:nowrap">링크 불러오기</button></div>
+    <div class="linkrow" style="margin-top:10px"><input class="inp" id="srcUrl" placeholder="또는 논문 링크 (arXiv, ACL Anthology, OpenReview, Google Drive, PDF 주소)" value="${p.kind === "pdf" && p.url ? esc(p.url) : ""}"><button class="btn sm" data-act="fetchSource" style="white-space:nowrap">링크 불러오기</button></div>
     ${p.kind === "pdf" ? `<div class="file">📄 <b>${esc(p.title || p.name)}</b> <span class="muted small">${p.pages ? srcSize(p) : "읽는 중…"}</span><span style="flex:1"></span><button class="btn sm" data-act="clearPending">제거</button></div>
       ${p.note ? `<div class="small warn-note" style="margin-top:6px">${esc(p.note)}</div>` : ""}` : ""}
     ${CONFIG.TEST_FILL || S.demo ? `<div style="margin-top:10px">${CONFIG.TEST_FILL ? fillBtn("useSample", "예시 논문 사용 (defect_study.pdf)") : `<button class="btn link small" data-act="useSample">예시 논문(defect_study.pdf) 사용하기</button>`}</div>` : ""}
   </div>
   <div class="card">
     <h2>2 · 공개 GitHub 저장소</h2>
-    <div class="row"><input class="inp" id="ghUrl" style="flex:1" placeholder="https://github.com/…" value="${p.kind === "github" ? esc(p.name) : ""}"><button class="btn sm" data-act="addGithub">추가</button></div>
+    <div class="linkrow"><input class="inp" id="ghUrl" placeholder="https://github.com/…" value="${p.kind === "github" ? esc(p.name) : ""}"><button class="btn sm" data-act="addGithub">추가</button></div>
     ${CONFIG.TEST_FILL ? `<div style="margin-top:8px">${fillBtn("fillGithub", "예시 저장소 채우기")}</div>` : ""}
     <div class="small muted" style="margin-top:6px">${CONFIG.AI_MODE === "remote" ? "공개 저장소의 README를 자동으로 불러와요. 필요하면 실험 문서 내용을 아래에 더 붙여넣을 수 있어요." : "데모 모드에서는 저장소를 직접 불러오지 않으니, README 내용을 아래에 붙여넣어 주세요."}</div>
     ${p.kind === "github" ? `<textarea class="inp" style="margin-top:8px;min-height:140px" id="ghText" placeholder="README 또는 실험 문서 내용 붙여넣기">${esc(p.text || "")}</textarea>${p.note ? `<div class="small ok-note" style="margin-top:6px">${esc(p.note)}</div>` : ""}` : ""}
