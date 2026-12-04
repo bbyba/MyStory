@@ -398,7 +398,8 @@ JSON 형식: {"title":"...","task":[{"text":"...","from":"개인 역할","facts"
    The server ranks candidate sentences per competency by rules (asked under that competency,
    posting keywords, own action, measurable result) and gives the model the top ones as hints.
    If the model links nothing but a clear rule candidate exists, that candidate is linked as "weak". */
-const kwHits = (text, kws) => { const t = String(text || "").toLowerCase(); return (kws || []).filter(k => k && t.includes(String(k).toLowerCase())); };
+const kwNorm = t => String(t || "").toLowerCase().replace(/[\s.\-_·/]+/g, "");   // "Node js" = "Node.js" = "nodejs"
+const kwHits = (text, kws) => { const t = kwNorm(text); return (kws || []).filter(k => k && kwNorm(k).length >= 2 && t.includes(kwNorm(k))); };
 function candScore(c, s) {
   if (!s || s.part === "S" || s.team || s.ex) return -1;
   let sc = 0;

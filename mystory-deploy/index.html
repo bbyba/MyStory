@@ -1638,12 +1638,22 @@ VIEWS["card"] = () => {
     <button class="btn p" data-act="approveCard" data-id="${c.id}">${c.status === "approved" ? "검토 완료됨 ✓" : "검토 완료"}</button></div>`;
 };
 
+/* the user's own number for this competency: linked sentence → personal result sentence asked under it
+   → the number the user gave in the interview for it → a personal result sentence sharing its keywords. Never team results. */
+const kwNorm = t => String(t || "").toLowerCase().replace(/[\s.\-_·/]+/g, "");
+const kwIn = (text, k) => { const n = kwNorm(k); return n.length >= 2 && kwNorm(text).includes(n); };
 function metricFor(comp, l){
   const card = l && cards().find(x => x.id === l.cardId); if (!card) return "";
   const sn = allSentences(card).find(x => x.id === l.sentId);
   if (sn && !sn.team && hasMetric(sn.text)) return metricFrom([sn.text]) || sn.text;
-  const r = allSentences(card).find(x => x.part === "R" && !x.team && !x.ex && x.ref && x.ref.tag === comp.name);
-  return r ? (metricFrom([r.text]) || r.text) : "";
+  const mine = allSentences(card).filter(x => x.part === "R" && !x.team && !x.ex && hasMetric(x.text));
+  const r = mine.find(x => x.ref && x.ref.tag === comp.name);
+  if (r) return metricFrom([r.text]) || r.text;
+  const live = metricFrom(answersFor(comp.id));
+  if (live) return live;
+  const words = (comp.keywords || []).concat(tk(comp.name));
+  const k = mine.find(x => words.some(w => kwIn(x.text, w)));
+  return k ? (metricFrom([k.text]) || k.text) : "";
 }
 function mapSummaryHTML(){
   const comps = activeComps();
@@ -1675,7 +1685,7 @@ VIEWS["map"] = () => {
       const card = cmap[l.cardId];
       const sn = card && allSentences(card).find(x => x.id === l.sentId);
       const met = l.status === "rejected" ? "" : metricFor(c, l);
-      const kws = c.keywords || [], hit = new Set(((l.status === "rejected" ? [] : (l.hits || (sn ? kws.filter(k => sn.text.toLowerCase().includes(String(k).toLowerCase())) : []))) || []).map(x => String(x).toLowerCase()));
+      const kws = c.keywords || [], hit = new Set((l.status === "rejected" || !sn ? [] : kws.filter(k => kwIn(sn.text, k) || (l.hits || []).includes(k))).map(x => String(x).toLowerCase()));
       return `<div class="map"><div><b data-keep>${esc(c.name)}</b>${c.type === "preferred" ? ` <span class="tag t-unv">우대</span>` : ""}<div class="small muted" style="margin-top:4px" data-keep>“${esc(c.quote)}”</div>
           ${kws.length ? `<div style="margin-top:4px">${kws.map(k => hit.has(String(k).toLowerCase()) ? `<span class="kw" style="border-color:#9FCFC2;background:#E5F1EC" title="내 문장에 있음" data-keep>✓ ${esc(k)}</span>` : `<span class="kw" style="opacity:.6" data-keep>${esc(k)}</span>`).join("")}</div>` : ""}</div>
         <div class="small">${sn ? `<span data-keep>${esc(sn.text)}</span> ${labelTag(sn)}${approved().length > 1 ? `<div class="muted" style="margin-top:4px" data-keep>${esc(card.title)}</div>` : ""}` : `<span class="muted">—</span>`}</div>
