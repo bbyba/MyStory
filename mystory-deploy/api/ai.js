@@ -9,8 +9,8 @@ module.exports = async (req, res) => {
   let body = req.body;
   if (typeof body === "string") { try { body = JSON.parse(body); } catch (e) { body = null; } }
   const task = body && body.task;
-  if (!task || !Object.prototype.hasOwnProperty.call(TASKS, task)) return res.status(400).json({error: "unknown task"});
-  if (JSON.stringify(body.input || {}).length > 300000) return res.status(413).json({error: "입력 내용이 너무 길어요"});
+  if (!task || /^_/.test(task) || typeof TASKS[task] !== "function" || !Object.prototype.hasOwnProperty.call(TASKS, task)) return res.status(400).json({error: "unknown task"});
+  if (JSON.stringify(body.input || {}).length > 700000) return res.status(413).json({error: "입력 내용이 너무 길어요"});
   const started = Date.now();
   try {
     const ctx = {lang: body.lang === "en" ? "en" : "ko", profile: body.profile && typeof body.profile === "object" ? body.profile : null};

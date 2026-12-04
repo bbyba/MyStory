@@ -1,7 +1,16 @@
 {
   "functions": {
-    "api/ai.js": { "maxDuration": 60 },
-    "api/health.js": { "maxDuration": 15 },
-    "api/fetch-jd.js": { "maxDuration": 30 }
+    "api/ai.js": {
+      "maxDuration": 60
+    },
+    "api/health.js": {
+      "maxDuration": 15
+    },
+    "api/fetch-jd.js": {
+      "maxDuration": 30
+    },
+    "api/fetch-source.js": {
+      "maxDuration": 60
+    }
   }
 }

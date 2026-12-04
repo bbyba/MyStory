@@ -44,85 +44,195 @@ function shortName(line) {
   const t = norm(line).replace(/\(.*?\)/g, "").replace(/(경험|능력|역량|우대|보유자?|가능자?|이상)\s*$/g, "").trim();
   return short(t.split(/[,，]/)[0], 26);
 }
+/* which section of the posting a line is in: required / preferred / duty */
+function sectionOf(jd, quote) {
+  const lines = String(jd || "").split("\n"); const q = norm(quote).slice(0, 40);
+  let idx = q ? lines.findIndex(l => norm(l).includes(q)) : -1;
+  if (idx < 0) return "";
+  if (/(우대|가산|preferred|nice[- ]to[- ]have|bonus|plus)/i.test(lines[idx])) return "preferred";
+  for (let i = idx - 1; i >= 0; i--) {
+    const l = lines[i].trim(); if (!l || l.length > 60) continue;
+    if (/(우대|가산|preferred|nice[- ]to[- ]have|bonus|plus|desired)/i.test(l)) return "preferred";
+    if (/(자격|필수|요건|requirements?|qualifications?|must|minimum|basic)/i.test(l)) return "required";
+    if (/(담당|주요\s*업무|업무\s*내용|하는\s*일|responsibilit|what you.?ll do|role|duties|직무\s*내용)/i.test(l)) return "duty";
+  }
+  return "";
+}
+const simTok = (a, b) => { const A = new Set(toks(a)), B = new Set(toks(b)); if (!A.size || !B.size) return 0; let n = 0; for (const w of A) if (B.has(w)) n++; return n / Math.min(A.size, B.size); };
 async function extractCompetencies({title, company, jd}, ctx) {
   const lines = jdLines(jd);
-  const jdN = norm(jd);
+  const jdN = norm(jd), jdL = jdN.toLowerCase();
   let out = null;
   try {
-    out = await askJSON({fast:true, maxTokens:900, system:sys(ctx), user:
+    out = await askJSON({fast:true, maxTokens:1400, system:sys(ctx), user:
 `지원 직무: ${norm(title)}${company ? `\n회사: ${norm(company)}` : ""}
 채용공고:
 """
-${String(jd || "").slice(0, 6000)}
+${String(jd || "").slice(0, 10000)}
 """
-이 채용공고에서 지원자의 연구·프로젝트 경험으로 보여줄 수 있는 핵심 역량을 3~5개 뽑아 줘.
-- 학위·전공 조건, 근무 조건, 급여, 채용 절차, 병역 같은 항목은 역량이 아니니 제외해.
-- name: 짧은 역량 이름 (한국어 2~12자 / 영어 2~5단어, 예: "실험 설계", "LLM 응용 개발", "Large-scale training")
+이 채용공고에서 지원자가 연구·프로젝트 경험으로 증명해야 하는 핵심 역량을 4~6개 뽑아 줘. 중요한 순서로.
+- 담당 업무와 자격 요건(필수)을 먼저, 우대 사항은 그다음. 서로 겹치는 역량은 하나로 합쳐.
+- "AI 역량", "문제 해결 능력"처럼 일반적인 이름 대신 공고의 구체적인 기술·업무가 드러나게 이름 지어 (예: "LLM 파인튜닝", "대규모 분산 학습", "영상 결함 검출 모델 개발", "실험 설계·평가").
+- 학위·전공 조건, 경력 연수, 근무 조건, 급여, 채용 절차, 병역, 복지 같은 항목은 역량이 아니니 제외해. 협업·커뮤니케이션 같은 소프트 스킬은 공고가 강조할 때만 최대 1개.
+- name: 짧은 역량 이름 (한국어 2~14자 / 영어 2~5단어)
 - quote: 그 역량의 근거가 되는 채용공고 문장을 한 줄 그대로 복사 (바꾸거나 요약하지 말 것)
-JSON 형식: {"competencies":[{"name":"...","quote":"..."}]}`});
+- type: "required"(담당 업무·자격 요건) / "preferred"(우대 사항)
+- keywords: 공고에 실제로 나온 구체적인 기술·도구·방법 단어 1~5개 (공고 표기 그대로, 예: "PyTorch", "분산 학습", "A/B 테스트")
+- evidence: 이 역량을 증명하려면 지원자가 보여줘야 할 것 한 구절 (예: "직접 구현한 학습 파이프라인과 처리 속도 개선 수치")
+JSON 형식: {"competencies":[{"name":"...","quote":"...","type":"required","keywords":["..."],"evidence":"..."}]}`});
   } catch (e) { console.error(JSON.stringify({extractCompetencies: "ai_failed", msg: String(e && e.message)})); }
-  const seen = new Set();
-  let comps = arr(out && out.competencies, 6).filter(c => c && !NOT_SKILL.test(norm(c.name) + " " + norm(c.quote))).map(c => {
+  let comps = arr(out && out.competencies, 8).filter(c => c && !NOT_SKILL.test(norm(c.name) + " " + norm(c.quote))).map(c => {
     const name = short(c && c.name, 40);
     let quote = norm(c && c.quote).replace(/^["“]|["”]$/g, "");
-    if (!quote || !jdN.includes(quote)) quote = closestLine(quote + " " + name, lines) || "";
-    return {name, quote};
-  }).filter(c => c.name && !NOT_SKILL.test(c.quote) && !(c.quote && seen.has(c.quote)) && (seen.add(c.quote), true));
+    const exact = !!quote && jdN.includes(quote);
+    if (!exact) quote = closestLine(quote + " " + name, lines) || "";
+    // keywords must really be in the posting
+    const keywords = [...new Set((Array.isArray(c.keywords) ? c.keywords : []).map(k => norm(k)).filter(k => k && k.length <= 30 && jdL.includes(k.toLowerCase())))].slice(0, 5);
+    const sec = sectionOf(jd, quote);
+    const type = sec === "preferred" ? "preferred" : sec ? "required" : (c.type === "preferred" ? "preferred" : "required");
+    return {name, quote, type, keywords, evidence: short(c.evidence, 80), exact};
+  }).filter(c => c.name && !NOT_SKILL.test(c.quote));
+  // merge near-duplicates (same idea, different wording)
+  const merged = [];
+  for (const c of comps) {
+    const d = merged.find(m => simTok(m.name, c.name) >= 0.67 || (m.exact && c.exact && m.quote === c.quote));
+    if (d) { d.keywords = [...new Set(d.keywords.concat(c.keywords))].slice(0, 5); continue; }
+    merged.push(c);
+  }
+  comps = merged;
   let fallback = false;
   if (comps.length < 2) {
     // the model gave nothing usable → use the posting's own requirement lines
     fallback = true;
     const picked = lines.filter(l => !DEGREE_ONLY.test(l)).slice(0, 5);
-    comps = picked.map(l => ({name: shortName(l), quote: l}));
+    comps = picked.map(l => ({name: shortName(l), quote: l, type: sectionOf(jd, l) === "preferred" ? "preferred" : "required", keywords: (l.match(/[A-Za-z][A-Za-z0-9.+#/-]{1,20}/g) || []).slice(0, 4), evidence: ""}));
   }
-  comps = comps.slice(0, 5).map(c => ({name: c.name, quote: c.quote || T(ctx, "(공고에서 직접 찾지 못했어요 — 확인이 필요해요)", "(Not found word-for-word in the posting — please check)")}));
+  // required first, keep the model's order inside each group
+  comps = comps.filter(c => c.type !== "preferred").concat(comps.filter(c => c.type === "preferred")).slice(0, 6)
+    .map(({exact, ...c}) => ({...c, quote: c.quote || T(ctx, "(공고에서 직접 찾지 못했어요 — 확인이 필요해요)", "(Not found word-for-word in the posting — please check)")}));
   if (!comps.length) throw new Error(T(ctx, "역량을 찾지 못했어요. 채용공고의 담당 업무·자격 요건 부분을 붙여넣어 주세요.", "No competencies found. Paste the duties and requirements part of the posting."));
   return {competencies: comps, fallback, _credits: out && out._credits};
 }
 
-/* 2. paper / README text -> topic + team-level results with exact excerpts */
-async function analyzeSource({kind, name, pages}, ctx) {
+/* 2. paper / README text -> topic + team-level results with exact excerpts
+   Long documents (theses, 30+ page papers) are cleaned and read by section:
+   repeated headers/footers and page numbers are removed, the reference list is cut,
+   and the parts that hold results, setup and contributions are kept first. */
+const SEC_RULES = [
+  ["abstract", /^(abstract|초록|요\s*약|국문\s*초록|summary)\b/i, 10],
+  ["contrib", /^(author\s*contributions?|contributions?\s*statement|acknowledg|감사의\s*글|저자\s*기여)/i, 9],
+  ["concl", /^(conclusions?|concluding|limitations?|future\s*work|결\s*론|맺음말|한계)/i, 8],
+  ["results", /^(results?|evaluation|experimental\s*results|main\s*results|analysis|discussion|ablation|error\s*analysis|결\s*과|평\s*가|분\s*석|논\s*의|실험\s*결과)/i, 7],
+  ["exp", /^(experiments?|experimental\s*(setup|settings?)|setup|implementation(\s*details)?|training\s*details|datasets?|data|baselines?|benchmark|실\s*험|데이터|구현|학습\s*설정)/i, 6],
+  ["intro", /^(introduction|서\s*론|들어가며)/i, 5],
+  ["method", /^(method(ology)?|approach|proposed|model|framework|architecture|system|제안|방\s*법|모\s*델|시스템)/i, 3],
+  ["related", /^(related\s*work|background|preliminar|literature|선행\s*연구|관련\s*연구|이론적\s*배경|배\s*경)/i, 1],
+  ["refs", /^(references|bibliography|참고\s*문헌|works\s*cited)\s*$/i, 0],
+  ["appendix", /^(appendix|appendices|부\s*록|supplementary)/i, 2]
+];
+function headingOf(line) {
+  const l = String(line).trim().replace(/^##\s*/, "");
+  if (l.length < 3 || l.length > 70 || /[.。:;,]$/.test(l) && !/^\d/.test(l)) return null;
+  const body = l.replace(/^(?:chapter\s+\d+[.:]?\s*|제\s*\d+\s*장\.?\s*|(?:\d+|[ivx]+|[A-Z])(?:\.\d+)*\.?\s+)/i, "");
+  if (body === l && !/^##/.test(String(line).trim()) && !/^[A-Z가-힣]/.test(l)) return null;
+  for (const [k, re, w] of SEC_RULES) if (re.test(body)) return {k, w, sub: /^\d+\.\d/.test(l)};
+  return null;
+}
+function cleanPages(pages) {
+  // lines that repeat on many pages = running headers/footers
+  const freq = new Map();
+  for (const p of pages) for (const l of new Set(p.text.split("\n").map(x => x.trim().replace(/\d+/g, "#")).filter(x => x && x.length < 120))) freq.set(l, (freq.get(l) || 0) + 1);
+  const minRep = Math.max(3, Math.ceil(pages.length * 0.4));
+  return pages.map(p => ({n: p.n, text: p.text.split("\n").filter(l => {
+    const t = l.trim(); if (!t) return true;
+    if (/^(page\s*)?[-–]?\s*\d{1,3}\s*[-–]?$|^\d{1,3}\s*\/\s*\d{1,3}$|^[ivxlc]{1,6}$/i.test(t)) return false;   // page numbers
+    return !(pages.length >= 4 && freq.get(t.replace(/\d+/g, "#")) >= minRep);
+  }).join("\n").replace(/([a-z])-\n([a-z])/g, "$1$2").replace(/[ \t]+/g, " ")}));
+}
+/* → {doc, total, full, sentPages, sections} */
+function prepareDoc(pages, kws, opt = {}) {
+  const FULL_LIMIT = opt.full || 50000, BUDGET = opt.budget || 42000;
+  const clean = cleanPages(pages);
+  // segments of ~1,500 chars, each tagged with page and section
+  const FADE = {front: [3000, 2], abstract: [3000, 2], intro: [5000, 2], concl: [4000, 3], contrib: [3000, 2], results: [15000, 4], exp: [15000, 4], appendix: [6000, 1]};
+  const segs = []; let sec = {k: "front", w: 6}; let since = 0; let afterRefs = false; const seen = new Set();
+  const totalChars = clean.reduce((x, p) => x + p.text.length, 0); let pos = 0;
+  for (const p of clean) {
+    let buf = "";
+    // a section's priority fades after a while: a missed heading must not make 20 pages look like "abstract"
+    const flush = () => { if (buf.trim()) { const cap = FADE[sec.k]; segs.push({n: p.n, sec: sec.k, w: cap && since > cap[0] ? cap[1] : sec.w, text: buf.trim(), refs: afterRefs}); since += buf.length; } buf = ""; };
+    for (const line of p.text.split("\n")) {
+      const h = headingOf(line);
+      if (h && !(h.k === "refs" && pos < totalChars * 0.3)) {
+        flush(); seen.add(h.k);
+        if (h.k === "refs") afterRefs = true;
+        else if (h.k === "appendix" || h.k === "contrib") afterRefs = false;   // text after the reference list that still matters
+        if (!(h.sub && ["results", "exp", "method"].includes(sec.k) && h.k === "method")) { sec = h; since = 0; }
+      }
+      buf += line + "\n"; pos += line.length + 1;
+      if (buf.length > 1500 && /[.。!?]\s*$/.test(line)) flush();
+    }
+    flush();
+  }
+  const body = segs.filter(s => !s.refs && s.sec !== "refs");
+  const total = body.reduce((x, s) => x + s.text.length, 0);
+  const KEYW = /(we propose|we introduce|our contributions?|in this (paper|work|thesis)|we (achieve|obtain|improve|outperform)|본\s*(논문|연구)에서는|제안한|기여|achiev|outperform|improv|state[- ]of[- ]the[- ]art|sota|accuracy|f1|bleu|chrf|comet|rouge|auc|map\b|wer|perplexity|latency|throughput|speed-?up|gpu|a100|h100|v100|tpu|dataset|corpus|epochs?|batch size|learning rate|정확도|성능|향상|감소|단축|데이터셋)/gi;
+  const kwSet = new Set((kws || []).filter(w => w.length >= 2));
+  const score = s => {
+    const t = s.text.toLowerCase();
+    let sc = s.w * 4 + Math.min(15, (s.text.match(KEYW) || []).length * 3) + Math.min(8, (s.text.match(/\d+\.\d+|\d+\s*%/g) || []).length);
+    if (kwSet.size) sc += Math.min(10, [...kwSet].filter(w => t.includes(w)).length * 2);
+    if (s.sec === "front" && s.w > 2) sc += 10;   // title, authors, abstract when there is no heading
+    return sc;
+  };
+  let chosen;
+  if (total <= FULL_LIMIT) chosen = new Set(body.map((s, i) => i));
+  else {
+    chosen = new Set(); let used = 0;
+    // always: the start of the document (title/abstract) and the first intro segment (contribution list)
+    const must = [0, body.findIndex(s => s.sec === "abstract"), body.findIndex(s => s.sec === "intro"), body.findIndex(s => s.sec === "concl")].filter(i => i >= 0);
+    for (const i of must) if (!chosen.has(i)) { chosen.add(i); used += body[i].text.length; }
+    const order = body.map((s, i) => [i, score(s)]).sort((a, b) => b[1] - a[1]);
+    for (const [i] of order) { if (chosen.has(i)) continue; if (used + body[i].text.length > BUDGET) continue; chosen.add(i); used += body[i].text.length; }
+  }
+  // keep document order; mark gaps
+  let doc = "", lastPage = null, lastIdx = -2;
+  body.forEach((s, i) => {
+    if (!chosen.has(i)) return;
+    if (lastIdx >= 0 && i !== lastIdx + 1) doc += "\n[…]\n";
+    if (s.n !== lastPage) { doc += `\n[p.${s.n}]\n`; lastPage = s.n; }
+    doc += s.text + "\n"; lastIdx = i;
+  });
+  return {doc: doc.trim(), total, full: total <= FULL_LIMIT, sentPages: new Set(body.filter((s, i) => chosen.has(i)).map(s => s.n)).size, sections: [...seen]};
+}
+
+async function analyzeSource({kind, name, pages, comps}, ctx) {
   pages = (pages || []).map(p => ({n: p.n, text: String(p.text || "")}));
   const notes = [T(ctx, "자료에 있는 결과는 연구팀의 결과예요. 본인의 역할과 기여는 인터뷰에서 따로 확인합니다.", "Results in the material belong to the research team. Your own role and contribution are checked in the interview.")];
   if (!pages.some(p => p.text.trim())) {
     const topic = kind === "github" ? (String(name).split("/").filter(Boolean).pop() || name) : String(name).replace(/\.(pdf|md|txt)$/i, "");
     return {topic, findings: [], notes: [T(ctx, "자료에서 읽을 수 있는 내용이 없어요. 결과는 인터뷰에서 확인할게요.", "No readable content in the material. Results will be checked in the interview.")].concat(notes)};
   }
-  // Send the whole document. The reference list is cut (long, no results).
-  // Only very long documents fall back to the first page + the pages most likely to hold results.
-  const FULL_LIMIT = 45000, BUDGET = 35000;   // small models read better with less text
-  const body = []; let inRefs = false;
-  for (const p of pages) {
-    if (inRefs) break;
-    const m = p.text.match(/\n\s*(references|bibliography|참고\s*문헌)\s*\n/i);
-    if (m && p.n > 1) { body.push({n: p.n, text: p.text.slice(0, m.index)}); inRefs = true; }
-    else body.push(p);
-  }
-  const total = body.reduce((x, p) => x + p.text.length, 0);
-  let chosen;
-  if (total <= FULL_LIMIT) chosen = new Set(body.map(p => p.n));
-  else {
-    const RESULT_WORDS = /(abstract|contribution|we propose|we introduce|conclusion|result|table|bleu|chrf|comet|ter\b|accuracy|f1|score|improv|outperform|baseline|ablation|evaluation|gpu|dataset|epoch|성능|결과|향상|정확도|기여|제안)/gi;
-    const scorePage = p => (p.text.match(RESULT_WORDS) || []).length * 3 + (p.text.match(/\d+\.\d+/g) || []).length;
-    chosen = new Set([body[0].n]); let used = body[0].text.length;
-    for (const p of body.slice(1).sort((x, y) => scorePage(y) - scorePage(x))) { if (used + p.text.length > BUDGET) continue; chosen.add(p.n); used += p.text.length; }
-  }
-  const doc = body.filter(p => chosen.has(p.n)).map(p => p.text.trim() ? `[p.${p.n}]\n${p.text}` : "").filter(Boolean).join("\n\n");
+  const compList = (comps || []).map(c => typeof c === "string" ? {name: c} : c).filter(c => c && c.name).slice(0, 6);
+  const prep = prepareDoc(pages, toks(compList.map(c => c.name + " " + (c.quote || "")).join(" ")));
+  const doc = prep.doc, total = prep.total, FULL_LIMIT = 50000;
+  const isThesis = pages.length >= 60 || /(학위\s*논문|thesis|dissertation)/i.test((pages[0] || {}).text || "");
   const out = await askJSON({fast:false, maxTokens:2000, system:sys(ctx), user:
-`다음은 지원자가 올린 ${kind === "github" ? "공개 저장소 문서(README 등)" : "연구 논문"} "${name}"의 텍스트야${total > FULL_LIMIT ? " (분량이 많아 일부 페이지만 포함)" : ""}. [p.N]은 페이지 번호야. PDF에서 뽑은 텍스트라 줄바꿈·띄어쓰기가 어색할 수 있어.
+`다음은 지원자가 올린 ${kind === "github" ? "공개 저장소 문서(README 등)" : isThesis ? "학위논문" : "연구 논문"} "${name}"의 텍스트야${total > FULL_LIMIT ? " (분량이 많아 초록·서론·실험·결과·결론 위주로 골라 담았고, 생략한 곳은 […]로 표시)" : ""}. [p.N]은 페이지(또는 구간) 번호야. PDF에서 뽑은 텍스트라 줄바꿈·띄어쓰기가 어색할 수 있어.
+${compList.length ? `지원 직무의 요구 역량: ${compList.map(c => c.name).join(", ")}\n` : ""}
 """
 ${doc}
 """
 1) topic: 연구 주제 (논문 제목이 있으면 제목, 없으면 한 줄 요약)
 2) problem: 이 연구가 해결하려는 문제 한 문장
 3) method: 제안하거나 사용한 방법 한 문장
-4) experiments: 논문에서 수행한 실험·비교·분석 최대 5개. 각 항목은 짧은 구절 (예: "beam size 1/4/8 비교", "pivot 언어별 ablation"). 인터뷰에서 지원자의 역할을 물을 때 쓰여.
+4) experiments: 논문에서 수행한 실험·비교·분석 최대 6개. 각 항목은 짧은 구절 (예: "beam size 1/4/8 비교", "pivot 언어별 ablation"). 인터뷰에서 지원자의 역할을 물을 때 쓰여.
 5) findings: 이 연구가 보고한 결과와 기여 최대 5개. 초록(Abstract)·서론의 기여 목록("Our contributions", "We propose/introduce/release")·결과·결론 문장에서 찾아.
    - kind: "result"(수치가 있는 결과) / "claim"(수치 없는 결과 주장) / "contribution"(새 방법·데이터·도구 같은 기여)
    - text: 한 문장 요약 (원문에 없는 수치 금지)
    - page: 페이지 번호 (숫자)
    - excerpt: 근거가 되는 원문 문장을 그대로 복사. 표는 글자가 섞이기 쉬우니 본문 문장을 우선해.
-6) facts: 연구 수행의 구체적인 세부 정보 최대 12개. 자기소개서에서 "어떤 조건·도구로 했는지"를 구체적으로 쓰는 데 쓰여.
+6) facts: 연구 수행의 구체적인 세부 정보 최대 12개. 자기소개서에서 "어떤 조건·도구로 했는지"를 구체적으로 쓰는 데 쓰여.${compList.length ? " 요구 역량과 관련된 세부 정보(관련 도구·데이터·실험 규모 등)를 먼저 골라." : ""}
    - type: "hardware"(GPU·장비·학습 시간), "data"(데이터셋·규모·언어), "model"(모델·구조·크기), "training"(학습 설정·하이퍼파라미터), "metric"(평가 지표·평가 방법), "experiment"(실험·비교·ablation), "tool"(라이브러리·프레임워크) 중 하나
    - text: 짧은 요약 (예: "8×A100 80GB로 학습", "FLORES-200 devtest로 평가", "chrF·COMET 사용")
    - page: 페이지 번호
@@ -155,7 +265,7 @@ JSON 형식: {"topic":"...","problem":"...","method":"...","experiments":["..."]
     findings.push({kind: KINDS.includes(f.kind) ? f.kind : (numbersIn(ex).length ? "result" : "claim"), text: short(text, 180), page: page.n, excerpt: ex});
   }
   findings.sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind));
-  console.log(JSON.stringify({analyzeSource: true, pages: pages.length, chars: total, full: total <= FULL_LIMIT, sentPages: [...chosen].length, proposed: arr(out.findings, 5).length, kept: findings.length, dropped}));
+  console.log(JSON.stringify({analyzeSource: true, pages: pages.length, chars: total, full: prep.full, sentPages: prep.sentPages, sections: prep.sections, proposed: arr(out.findings, 5).length, kept: findings.length, dropped}));
   // author-contribution statement: must exist in the paper (same tolerant check)
   let contribution = null;
   const ce = out.contribution && norm(out.contribution.excerpt);
@@ -163,7 +273,7 @@ JSON 형식: {"topic":"...","problem":"...","method":"...","experiments":["..."]
     const cp = pages.find(p => p.n === Number(out.contribution.page) && grounded(ce, p)) || pages.find(p => grounded(ce, p));
     if (cp) contribution = {text: short(ce, 400), page: cp.n};
   }
-  const overview = {problem: short(out.problem, 220), method: short(out.method, 220), experiments: arr(out.experiments, 5).map(x => short(x, 90))};
+  const overview = {problem: short(out.problem, 220), method: short(out.method, 220), experiments: arr(out.experiments, 6).map(x => short(x, 90))};
   // research details (hardware, data, model, training, metric, experiment, tool) — same grounding check
   const FACT_TYPES = ["hardware", "data", "model", "training", "metric", "experiment", "tool"];
   const facts = []; let factsDropped = 0;
@@ -284,34 +394,64 @@ JSON 형식: {"title":"...","task":[{"text":"...","from":"개인 역할","facts"
   return {title: short(out.title || topic, 100), S, T: taskS, A, R, gaps, _credits: out._credits};
 }
 
-/* 6. competency <-> personal action matching */
+/* 6. competency <-> personal action matching
+   The server ranks candidate sentences per competency by rules (asked under that competency,
+   posting keywords, own action, measurable result) and gives the model the top ones as hints.
+   If the model links nothing but a clear rule candidate exists, that candidate is linked as "weak". */
+const kwHits = (text, kws) => { const t = String(text || "").toLowerCase(); return (kws || []).filter(k => k && t.includes(String(k).toLowerCase())); };
+function candScore(c, s) {
+  if (!s || s.part === "S" || s.team || s.ex) return -1;
+  let sc = 0;
+  if (s.ref && s.ref.tag && norm(s.ref.tag) === norm(c.name)) sc += 4;
+  sc += kwHits(s.text, c.keywords).length * 2;
+  sc += Math.min(3, toks(s.text).filter(w => toks(c.name + " " + (c.quote || "")).includes(w)).length);
+  if (HAS_OWN(s.text) || s.part === "A") sc += 1;
+  if (hasMetric(s.text)) sc += 1;
+  if (s.label === "user") sc += 1;
+  return sc;
+}
 async function mapCompetencies({competencies, cards}, ctx) {
+  competencies = (competencies || []).map(c => ({...c, keywords: Array.isArray(c.keywords) ? c.keywords.slice(0, 5) : []}));
+  const all = (cards || []).flatMap(c => (c.sentences || []).map(s => ({card: c.id, s})));
+  const cands = Object.fromEntries(competencies.map(c => [c.id, all.map(x => ({...x, sc: candScore(c, x.s)})).filter(x => x.sc >= 2).sort((a, b) => b.sc - a.sc).slice(0, 3)]));
   const sentList = (cards || []).flatMap(c => (c.sentences || []).filter(s => s.part !== "S").map(s =>
     `- sentId:${s.id} | cardId:${c.id} | ${s.part} | ${s.team ? "연구팀 결과" : s.label === "user" ? "사용자 확인" : s.label === "source" ? "논문 근거" : "확인 필요"}${s.ref && s.ref.tag ? ` | 질문: ${short(s.ref.tag, 30)}` : ""} | ${norm(s.text)}`)).join("\n");
-  const out = await askJSON({fast:false, maxTokens:1400, system:sys(ctx), user:
+  let out = {};
+  try {
+    out = await askJSON({fast:false, maxTokens:1400, system:sys(ctx), user:
 `채용공고 요구 역량:
-${(competencies || []).map(c => `- compId:${c.id} | ${c.name} | 공고 문구: "${norm(c.quote)}"`).join("\n")}
+${competencies.map(c => `- compId:${c.id} | ${c.name}${c.type === "preferred" ? " (우대)" : ""} | 공고 문구: "${norm(c.quote)}"${c.keywords.length ? ` | 공고 키워드: ${c.keywords.join(", ")}` : ""}${c.evidence ? ` | 필요한 근거: ${norm(c.evidence)}` : ""}${(cands[c.id] || []).length ? ` | 후보: ${cands[c.id].map(x => x.s.id).join(", ")}` : ""}`).join("\n")}
 지원자 경험 카드의 문장:
 ${sentList}
 
 각 역량마다, 그 역량을 가장 잘 보여주는 '본인 행동' 문장 하나를 골라 연결해 줘.
-- strength: "strong"(직접 보여줌) / "weak"(관련은 있지만 부족) / "none"(맞는 문장 없음)
+- strength: "strong"(공고가 요구하는 일을 본인이 직접 했고, 공고 키워드나 필요한 근거와 맞음) / "weak"(관련은 있지만 부족) / "none"(맞는 문장 없음)
 - 연구팀 결과 문장은 개인 역량의 근거가 될 수 없으니 strong으로 연결하지 마.
-- "질문:"은 그 문장이 어떤 역량에 대한 인터뷰 질문의 답에서 나왔는지 알려 줘. 같은 역량 질문에서 나온 본인 행동을 우선해서 연결해.
+- "질문:"은 그 문장이 어떤 역량에 대한 인터뷰 질문의 답에서 나왔는지 알려 줘. "후보"는 규칙으로 고른 후보 문장이야. 둘 다 참고만 하고, 내용이 실제로 맞는지 판단해.
+- 한 문장을 여러 역량에 연결해도 되지만, 더 잘 맞는 다른 문장이 있으면 그 문장을 골라.
 - rationale: 판단 이유 한 문장 (80자 이내, 공고 문구와 본인 행동을 함께 언급)
 - none이면 sentId와 cardId는 null.
 JSON 형식: {"links":[{"compId":"...","cardId":"...","sentId":"...","strength":"strong","rationale":"..."}]}`});
-  const sents = {}; for (const c of cards || []) for (const s of c.sentences || []) sents[s.id] = {card: c.id, s};
-  const links = (competencies || []).map(c => {
+  } catch (e) { console.error(JSON.stringify({mapCompetencies: "ai_failed", msg: String(e && e.message)})); }
+  const sents = {}; for (const x of all) sents[x.s.id] = x;
+  let rescued = 0;
+  const links = competencies.map(c => {
     const l = (Array.isArray(out.links) ? out.links : []).find(x => x && x.compId === c.id) || {};
     const hit = l.sentId && sents[l.sentId];
     if (!hit || hit.s.part === "S" || !["strong", "weak"].includes(l.strength)) {
-      return {compId: c.id, cardId: null, sentId: null, strength: "none", rationale: norm(l.rationale) || T(ctx, "이 역량을 보여주는 본인 행동을 찾지 못했어요. 인터뷰에서 보완하거나 다른 경험을 추가해 보세요.", "No personal action shows this competency yet. Add it in the interview or add another experience.")};
+      const best = (cands[c.id] || [])[0];
+      if (best && best.sc >= 5) {   // asked under this competency + own action, or several posting keywords
+        rescued++;
+        return {compId: c.id, cardId: best.card, sentId: best.s.id, strength: "weak", hits: kwHits(best.s.text, c.keywords), auto: true,
+          rationale: T(ctx, `이 역량 질문에 답한 문장이라 연결했어요. 공고의 "${short(c.quote, 30)}"와 맞는지 확인해 주세요.`, `Linked because it answers this competency's question. Check that it fits "${short(c.quote, 30)}".`)};
+      }
+      return {compId: c.id, cardId: null, sentId: null, strength: "none", hits: [], rationale: norm(l.rationale) || T(ctx, "이 역량을 보여주는 본인 행동을 찾지 못했어요. 인터뷰에서 보완하거나 다른 경험을 추가해 보세요.", "No personal action shows this competency yet. Add it in the interview or add another experience.")};
     }
     let strength = l.strength;
     if (hit.s.team && strength === "strong") strength = "weak";
-    return {compId: c.id, cardId: hit.card, sentId: l.sentId, strength, rationale: norm(l.rationale) + (hit.s.label === "unverified" ? T(ctx, " 단, 이 문장은 아직 사용자 확인 전이에요.", " Note: you have not confirmed this sentence yet.") : "")};
+    return {compId: c.id, cardId: hit.card, sentId: l.sentId, strength, hits: kwHits(hit.s.text, c.keywords), rationale: short(norm(l.rationale), 160) + (hit.s.label === "unverified" ? T(ctx, " 단, 이 문장은 아직 사용자 확인 전이에요.", " Note: you have not confirmed this sentence yet.") : "")};
   });
+  if (rescued) console.log(JSON.stringify({mapCompetencies: true, rescued}));
   return {links, _credits: out._credits};
 }
 
@@ -416,34 +556,67 @@ function levelOf(answers, metric) {
   return "weak";
 }
 
-async function planQuestion({comp, jobTitle, topic, facts, recent}, ctx) {
-  comp = comp || {}; facts = (facts || []).slice(0, 6);
+/* Paper details most related to one competency (keywords, name, quote), best first. */
+function relevantFacts(comp, facts, n) {
+  const want = new Set(toks([comp.name, comp.quote, ...(comp.keywords || []), comp.evidence].join(" ")));
+  const kw = (comp.keywords || []).map(k => String(k).toLowerCase());
+  return (facts || []).map(f => {
+    const t = String(f.text || "").toLowerCase();
+    return {f, sc: toks(f.text).filter(w => want.has(w)).length + kw.filter(k => t.includes(k)).length * 2};
+  }).filter(x => x.sc > 0).sort((a, b) => b.sc - a.sc).slice(0, n).map(x => x.f);
+}
+/* question = main question for a competency, or a follow-up (why: "own" | "num" | "more") that refers to the last answer */
+async function planQuestion({comp, jobTitle, topic, facts, recent, why, lastAnswer, asked, experiments}, ctx) {
+  comp = comp || {}; comp.keywords = Array.isArray(comp.keywords) ? comp.keywords.slice(0, 5) : [];
+  facts = (facts || []).filter(f => f && f.text);
+  const rel = relevantFacts(comp, facts, 3);
+  const exps = (experiments || []).filter(x => toks(x).some(w => toks([comp.name, comp.quote, ...comp.keywords].join(" ")).includes(w))).slice(0, 2);
   const quoteOk = comp.quote && !/^\(/.test(comp.quote);
-  const fallback = quoteOk
-    ? T(ctx, `공고에서 "${short(comp.quote, 60)}"을(를) 요구해요. 이와 관련해 연구에서 직접 한 일과, 그 결과 무엇이 얼마나 달라졌는지 알려 주세요.`,
-        `The posting asks for "${short(comp.quote, 60)}". What did you do yourself in your research that shows this, and what changed as a result (with numbers if you can)?`)
-    : T(ctx, `"${comp.name}" 역량을 보여줄 수 있는 경험이 있나요? 직접 한 일과 그 결과를 수치와 함께 알려 주세요.`,
-        `Do you have an experience that shows "${comp.name}"? Tell me what you did yourself and the result, with numbers if you can.`);
+  const en = ctx && ctx.lang === "en";
+  const FB = {
+    main: rel[0]
+      ? T(ctx, `논문에 "${short(rel[0].text, 50)}"(이)라고 되어 있어요. 공고의 "${short(quoteOk ? comp.quote : comp.name, 40)}"와 관련해 이 부분에서 직접 한 일과, 그 결과 무엇이 얼마나 달라졌는지 알려 주세요.`,
+          `The paper says "${short(rel[0].text, 50)}". For "${short(quoteOk ? comp.quote : comp.name, 40)}" in the posting, what did you do yourself there, and what changed as a result?`)
+      : quoteOk
+        ? T(ctx, `공고에서 "${short(comp.quote, 60)}"을(를) 요구해요. 이와 관련해 연구에서 직접 한 일과, 그 결과 무엇이 얼마나 달라졌는지 알려 주세요.`, `The posting asks for "${short(comp.quote, 60)}". What did you do yourself in your research that shows this, and what changed as a result (with numbers if you can)?`)
+        : T(ctx, `"${comp.name}" 역량을 보여줄 수 있는 경험이 있나요? 직접 한 일과 그 결과를 수치와 함께 알려 주세요.`, `Do you have an experience that shows "${comp.name}"? Tell me what you did yourself and the result, with numbers if you can.`),
+    own: T(ctx, "그중 본인이 직접 한 부분은 무엇인가요? 팀이 함께 한 일과 구분해서 알려 주세요.", "Which part of that did you do yourself? Please separate it from what the team did together."),
+    num: T(ctx, `‘${comp.name}’ 관련해서 말씀하신 일로 무엇이 얼마나 달라졌나요? 정확도·속도·시간·규모처럼 숫자로 알려 주세요.`, `What changed, and by how much, because of what you did for "${comp.name}"? Give a number such as accuracy, speed, time or scale.`),
+    more: T(ctx, `‘${comp.name}’ 역량을 더 잘 보여줄 수 있는 경험이나 결과가 있나요? 본인이 한 일과 수치를 함께 알려 주세요.`, `Is there another experience or result that shows "${comp.name}" better? Tell me what you did and any numbers.`)
+  };
+  const mode = ["own", "num", "more"].includes(why) ? why : "main";
+  const fallback = FB[mode];
+  const GOAL = {
+    main: `이 역량과 관련해 지원자가 '직접 한 일'과 '그 결과(가능하면 수치)'를 끌어내는 첫 질문을 만들어.
+- 논문 세부 정보나 실험 중 이 역량과 가장 관련 있는 것 하나를 짚어서 구체적으로 물어 (예: "논문에 ~라고 되어 있는데, 그중 직접 맡은 부분은…"). 관련 정보가 없으면 공고 문구를 짚어.
+- 공고 키워드가 있으면 그 기술·도구를 실제로 어떻게 썼는지 묻는 방향이면 좋아.`,
+    own: `직전 답변에서 팀이 한 일과 본인이 한 일이 구분되지 않아. 답변의 핵심 작업 하나를 짧게 짚어서, 그중 본인이 직접 맡은 부분(무엇을, 어떤 판단으로)을 묻는 후속 질문을 만들어.`,
+    num: `직전 답변에 본인 행동은 있지만 결과 수치가 없어. 답변에서 말한 작업을 짧게 짚고, 그 작업으로 달라진 것을 어떤 지표로 말할 수 있는지(예: ${comp.evidence ? short(comp.evidence, 40) + " 같은" : "정확도·속도·시간·규모·건수 같은"} 것) 묻는 후속 질문을 만들어. 수치를 모르면 대략적인 규모나 비교 기준이라도 말해 달라고 해.`,
+    more: `이 역량의 근거가 아직 약해. 지금까지 답변에서 다루지 않은 다른 경험(다른 실험, 프로젝트, 수업, 인턴 등)을 묻는 질문을 만들어. 공고 문구나 키워드를 짚어.`
+  }[mode];
   let out = null;
   try {
-    out = await askJSON({fast:true, maxTokens:400, system:sys(ctx), user:
+    out = await askJSON({fast:true, maxTokens:450, system:sys(ctx), user:
 `지원 직무: ${norm(jobTitle) || "-"}
-지금 확인할 요구 역량: ${norm(comp.name)}${quoteOk ? ` (공고 문구: "${short(comp.quote, 160)}")` : ""}
+지금 확인할 요구 역량: ${norm(comp.name)}${comp.type === "preferred" ? " (우대 사항)" : ""}${quoteOk ? `\n공고 문구: "${short(comp.quote, 160)}"` : ""}${comp.keywords.length ? `\n공고 키워드: ${comp.keywords.join(", ")}` : ""}${comp.evidence ? `\n이 역량에 필요한 근거: ${short(comp.evidence, 80)}` : ""}
 지원자의 연구: ${norm(topic) || "아직 모름"}
-${facts.length ? `논문의 세부 정보(연구팀 전체 정보): ${facts.map(f => short(f.text, 70)).join(" / ")}\n` : ""}${(recent || []).length ? `지원자가 앞서 한 말: ${(recent || []).map(x => short(x, 120)).join(" / ")}\n` : ""}
-이 역량과 관련해 지원자가 '직접 한 일'과 '그 결과(가능하면 수치)'를 끌어내는 인터뷰 질문 1개를 만들어.
-- 공고 문구나 논문 세부 정보를 짚어서 구체적으로 물어. 지원자가 이미 했다고 가정하지 마.
-- 2문장 이내, 존댓말, 130자 이내. 새로운 수치를 만들지 마.
+${rel.length ? `이 역량과 관련된 논문 세부 정보(연구팀 전체 정보): ${rel.map(f => short(f.text, 80)).join(" / ")}\n` : ""}${exps.length ? `관련된 논문 실험: ${exps.map(x => short(x, 70)).join(" / ")}\n` : ""}${lastAnswer ? `지원자의 직전 답변: "${short(lastAnswer, 300)}"\n` : (recent || []).length ? `지원자가 앞서 한 말: ${(recent || []).map(x => short(x, 120)).join(" / ")}\n` : ""}${(asked || []).length ? `이미 한 질문(같은 표현 반복 금지): ${(asked || []).slice(-3).map(x => short(x, 60)).join(" / ")}\n` : ""}
+${GOAL}
+공통 규칙: 질문은 하나만. 지원자가 이미 했다고 가정하지 마. 2문장 이내, ${en ? "English, under 40 words" : "존댓말, 130자 이내"}. 새로운 수치를 만들지 마. 예/아니오로 끝나는 질문은 피해.
 JSON 형식: {"question":"..."}`});
   } catch (e) { return {question: fallback, fallback: true}; }
-  const q = norm(out && out.question);
-  const allowed = new Set(numbersIn([comp.name, comp.quote, topic, ...facts.map(f => f.text), ...(recent || [])].join(" ")));
-  const ok = q.length >= 12 && q.length <= 220 && numbersIn(q).every(n => allowed.has(n)) && (ctx && ctx.lang === "en" ? true : /[가-힣]/.test(q));
-  return ok ? {question: q, _credits: out._credits} : {question: fallback, fallback: true};
+  const q = norm(out && out.question).replace(/^["“]|["”]$/g, "");
+  const allowed = new Set(numbersIn([comp.name, comp.quote, comp.evidence, topic, ...comp.keywords, ...rel.map(f => f.text), ...exps, lastAnswer, ...(recent || [])].join(" ")));
+  const qs = (q.match(/[?？]/g) || []).length;
+  const anchored = mode !== "main" || toks(q).some(w => toks([comp.name, comp.quote, ...comp.keywords, ...rel.map(f => f.text), ...exps].join(" ")).includes(w));
+  const repeat = (asked || []).some(x => norm(x) === q);
+  const ok = q.length >= 12 && q.length <= (en ? 320 : 220) && qs <= 2 && anchored && !repeat && numbersIn(q).every(n => allowed.has(n)) && (en ? true : /[가-힣]/.test(q));
+  if (!ok) console.log(JSON.stringify({planQuestion: "rejected", mode, len: q.length, qs, anchored, repeat}));
+  return ok ? {question: q, facts: rel.map(f => f.id).filter(Boolean), _credits: out._credits} : {question: fallback, fallback: true};
 }
 
 async function matchRow({comp, answers, context, facts, topic}, ctx) {
-  comp = comp || {};
+  comp = comp || {}; comp.keywords = Array.isArray(comp.keywords) ? comp.keywords.slice(0, 5) : [];
   answers = (answers || []).map(norm).filter(Boolean);
   facts = (facts || []).filter(f => f && f.id).slice(0, 10);
   const ruleMetric = metricFrom(answers);
@@ -457,7 +630,7 @@ async function matchRow({comp, answers, context, facts, topic}, ctx) {
   try {
     out = await askJSON({fast:false, maxTokens:700, system:sys(ctx), user:
 `요구 역량: ${norm(comp.name)}
-공고 문구: "${short(comp.quote, 200)}"
+공고 문구: "${short(comp.quote, 200)}"${comp.keywords.length ? `\n공고 키워드: ${comp.keywords.join(", ")}` : ""}${comp.evidence ? `\n필요한 근거: ${norm(comp.evidence)}` : ""}
 지원자의 연구: ${norm(topic) || "-"}${context ? `\n지원자 소개: ${short(context, 200)}` : ""}
 이 역량에 대한 지원자의 인터뷰 답변:
 ${answers.map(a => "- " + a).join("\n")}
@@ -493,7 +666,8 @@ JSON 형식: {"sentence":"...","metric":"...","level":"strong","reason":"...","f
   // a paper detail is shown as a source only when the sentence actually mentions it
   const sw = new Set(toks(sentence));
   const cited = sentence === base.sentence ? [] : used.filter(f => toks(f.text).some(w => sw.has(w)));
-  return {sentence, metric, level, reason, facts: cited.map(f => f.id), checked, _credits: out._credits};
+  return {sentence, metric, level, reason, facts: cited.map(f => f.id), hits: kwHits(answers.join(" "), comp.keywords), checked, _credits: out._credits};
 }
 
 module.exports = {extractCompetencies, analyzeSource, nextQuestion, summarizeInterview, buildStarCard, mapCompetencies, rankStories, draftStory, planQuestion, matchRow};
+module.exports._test = {prepareDoc, cleanPages, headingOf};

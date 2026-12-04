@@ -1,0 +1,9 @@
+{
+  "name": "mystory-deploy",
+  "private": true,
+  "description": "My Story prototype (static index.html + Vercel functions in api/)",
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "unpdf": "^2.2.3"
+  }
+}

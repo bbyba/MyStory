@@ -20,13 +20,17 @@ mystory-deploy/            ← Vercel Root Directory
 ├── index.html             the whole frontend (vanilla JS, no build step, Korean UI)
 ├── pdf.min.js             pdf.js 3.11.174 (reads PDFs in the browser)
 ├── pdf.worker.min.js
+├── mammoth.browser.min.js mammoth 1.13.0 (reads .docx in the browser, loaded only when a Word file is chosen)
+├── package.json           one dependency: unpdf (server-side PDF text for paper links)
 ├── api/
 │   ├── ai.js              POST /api/ai {task, input} → JSON. Checks ACCESS_CODE header.
 │   ├── health.js          GET /api/health → {ok, configured, accessCode}; ?models=1&code=… lists models + pricing
-│   ├── fetch-jd.js        POST /api/fetch-jd {url} → {title, company, text}: loads a job-posting page (JobPosting JSON-LD first), blocks private/internal addresses
+│   ├── fetch-jd.js        POST /api/fetch-jd {url} → {title, company, text, via}: job boards' APIs (Greenhouse, Lever, Workday, LinkedIn guest) → JobPosting JSON-LD → app state (__NEXT_DATA__ etc., e.g. Wanted) → detail iframes (Saramin, JobKorea) → page text; says so when the posting is an image
+│   ├── fetch-source.js    POST /api/fetch-source {url} → {kind, name, title, pages, format, via, note?}: arXiv (HTML full text, else PDF), GitHub README, Google Drive, citation_pdf_url pages (ACL, OpenReview, journals), direct PDFs (read with unpdf), else page text / abstract
+│   ├── _fetch.js          safe fetch (public addresses only, redirects re-checked, size/time limits), htmlToText, toPages, pdfPages
 │   ├── _lib.js            gateway call, robust JSON parsing/retries, shared SYSTEM prompt, helpers
 │   └── _tasks.js          the 7 AI task prompts + server-side validation
-├── vercel.json            maxDuration 60s for api/ai.js
+├── vercel.json            maxDuration 60s for api/ai.js and api/fetch-source.js
 ├── .gitignore
 └── README.md              deploy guide for humans
 ```
@@ -123,6 +127,16 @@ Bibi asked to keep the original 6-step flow (목표 직무 → 연구 자료 →
 - 직무 연결: summary card (`mapSummaryHTML`: N/M competencies with own action + number, chips → 질문 하나 더, legend), table columns 공고의 요구 역량 | 나의 행동 | 수치로 보인 성과 (`metricFor`, never team results) | 연결.
 - 보고서 overview table: 요구 역량 | 근거 문장 | 수치로 보인 성과 | 연결.
 - The 3-step `match` view, `buildTable`, `matchRow`, `planQuestion` code still exists; only `planQuestion` is used in the flow. No timer anywhere.
+
+## Reading, matching and questions (Dec 5, 2026)
+Goal: test with any job posting and any paper.
+- **Links**: 연구 자료 has a paper-link box (`fetchSource` → `/api/fetch-source`). GitHub URLs load the README automatically in remote mode. Uploads take PDF (up to 200 pages, 40 MB), .docx (mammoth), .txt/.md. Non-PDF sources are split into ~3,500-char parts (`textPages` / `toPages`); the result page says "p." means a part there. `capPages` keeps what is sent under ~550k chars (`/api/ai` accepts 700k).
+- **Long papers / theses** (`prepareDoc` in _tasks.js): removes running headers/footers and page numbers, joins hyphenated words, cuts the reference list (keeps appendix and author-contribution text after it), splits into ~1,500-char segments tagged with their section (`headingOf`). Under 50k chars everything is sent; above it, abstract/intro/conclusion are always kept and the rest is ranked by section weight (fades after a few pages so a missed heading cannot make 20 pages look like the abstract), result/setup keywords, numbers and the job's competency words, up to 42k chars, in document order with […] gaps.
+- `analyzeSource` gets `comps` (the confirmed competencies) and asks for job-relevant facts first.
+- **Competencies**: each has `type` (required/preferred, decided from the posting's section headings when possible), `keywords` (only words that really appear in the posting) and `evidence` (what would prove it). Near-duplicates are merged; required first; 4–6 items. Shown on 역량 확인 as 필수·업무/우대 tags and keyword chips.
+- **Questions** (`planQuestion`): picks the paper facts and experiments that match the competency (`relevantFacts`), uses them in the main question; follow-ups (`why`: own / num / more) are now AI-written and quote the user's last answer. Rejected and replaced by templates if the question adds a number, has no link to the competency, repeats an earlier question, or asks several things.
+- **Matching** (`mapCompetencies`): rule-ranked candidate sentences per competency (asked under it, posting keywords, own action, number) are passed as hints; if the model links nothing but a strong candidate exists it is linked as weak (`auto:true`). Links carry `hits` = posting keywords found in the sentence; 직무 연결 shows them as ✓ chips. The live table also uses sentences from other answers that mention a competency's keywords (`relatedFor`).
+- Tests (container only): `t2/parse.test.js` (link parsers), `t2/doc.test.js` (thesis selection), `t2/tasks.test.js` (tasks with a fake model).
 
 ## (Superseded) 3-step flow (Dec 2026 pivot)
 
