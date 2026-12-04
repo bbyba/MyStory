@@ -8,7 +8,8 @@ Context for Claude Code sessions working on this repo. Read this first.
 Bibi builds the working prototype. The next phase is **real-user testing** with feedback data (Go/Stop/Pivot decision), plus a 1-minute demo video.
 
 - Target users: 대학원생 / people with research experience applying to corporate **R&D jobs**.
-- Value: an AI interview finds what the user **personally did** in their research, turns it into STAR experience cards with source labels, links them to job-posting competencies, and recommends cover-letter material.
+- Value (after the Dec 2026 pivot): **"직무가 원하는 역량을, 내 경험 속 근거로 찾아주는 자기소개서 준비 서비스"**. One flow: 채용공고 → 성과 중심 AI 인터뷰 → 역량별 매칭표 (근거 문장 · 정량 성과 · 매칭 정도 per required competency). Differentiators vs ChatGPT: the AI asks first when a number or the user's own part is missing; every row has a source; team results are never personal.
+- Customer survey (n=10, all 석사과정): problem 4.4/5, ease 4.3, helpfulness 4.3; 90% of complaints were output quality (정확성·구체성 60%, 직무 연관성 30%); vs ChatGPT 70% "비슷함". This drove the pivot below.
 - The team has SSRD / SSAD / UI-UX PDFs (not in this repo). The UI follows the UI/UX design closely (~99%). The "화면 동작" panels in that PDF are design notes, not UI.
 - We do **not** need to follow the SSAD architecture strictly (FastAPI/Postgres/queue). The prototype is one static page + Vercel serverless functions. Call this "prototype architecture" in presentations.
 
@@ -39,19 +40,20 @@ Files starting with `_` in `api/` are not endpoints (Vercel convention).
 - Env vars (set in Vercel, never in code):
   - `FACTCHAT_API_KEY` — KU FactChat key (Sensitive). **Never print, log, commit, or put in index.html.**
   - `FACTCHAT_BASE_URL` = `https://api.baze.co/v1/gateway`
-  - `FACTCHAT_MODEL` = `claude-sonnet-5-5` (recommended; same price as claude-sonnet-5) — main tasks
-  - `FACTCHAT_MODEL_FAST` = `claude-haiku-5-5` — interview questions, competencies, summary
+  - `FACTCHAT_MODEL` — leave **empty**: the server picks a free (unlimited, no-credit) model from the gateway's model list — **Solar Mini 4** first, then SAIT 3 Pro (`resolveModel()` in `_lib.js`; fallback id `solar-mini4`). Paid credits ran out in Dec 2026. Per the KU docs (모델별 크레딧 단가, Dec 2026) only Solar Mini 4 and SAIT 3 Pro are unlimited; gpt-5-nano is no longer listed.
+  - `FACTCHAT_MODEL_FAST` — leave unset (same model)
+  - `FACTCHAT_REASONING` — optional: minimal (default, fastest) / low / medium. Try `low` if answers are too weak; it is slower.
   - `ACCESS_CODE` — testers type it once (stored in localStorage `mystory-access-code`)
 
 ## AI: KU FactChat gateway (llm.korea.ac.kr, by Mindlogic)
 
 - OpenAI-compatible. Endpoint: `POST {BASE}/chat/completions/` — **trailing slash matters**. Auth `Authorization: Bearer <key>` (x-api-key also accepted).
 - Docs: https://docs.factchat.kr/docs/korea-seoul/api-gateway/ (models, pricing, authentication, chat-completions pages).
-- Free models (gpt-5-nano, SAIT) are **blocked** on the API (403). All calls use Bibi's monthly university credits (5,000/month for students, resets on the 1st).
+- Free models: Solar Mini 4 (Upstage) and SAIT 3 Pro — "무제한(무료)", no credits (docs page 모델별 크레딧 단가). Whether they work through the **API gateway** is not stated in the docs (SAIT returned 403 in Nov 2026) → check `/api/health?models=1&code=ACCESS_CODE` → `modelInUse`, then run one session.
 - Rate limit: 120 req / 60 s per member. Body limit 25 MB.
 - Per-call cost would come in `billing.deducted_credit`, but for this account it is **absent (logs show credits:0)** → logs also print `tokens {in,out}` from `usage`. Real usage: check llm.korea.ac.kr.
 - Pricing (USD per 1M tokens): sonnet-5 / sonnet-5-5 = 2 in / 10 out; haiku-5-5 = 0.1 / 0.5; opus models are much more expensive — avoid.
-- GPT reasoning models may reject `max_tokens`/`temperature`; `_lib.js` retries with `max_completion_tokens` on HTTP 400.
+- Request shape: GPT-5 / o-series get `max_completion_tokens` + `reasoning_effort`; other models (Solar, SAIT…) get `max_tokens` + `temperature`. All get `response_format: json_object`. On HTTP 400 the server retries with the bare minimum request and remembers that model (`plainOnly`) so later calls skip the rejected attempt.
 
 ## How the frontend picks the AI
 
@@ -108,6 +110,24 @@ Each server task must return the **same JSON shape as `MockAI`** in index.html (
 - Interview questions get `overview`, `facts`, `contribution` and ask about specific experiments/settings without assuming the user did them.
 - `buildStarCard` gets `facts`: details are added only to actions the user said they did; the sentence cites fact IDs → `ref.paper` (shown as "논문 p.N" tag + evidence in the side panel). Numbers allowed = user's numbers + numbers in cited facts; personal Result sentences only user's numbers; team results stay team results.
 - The user can exclude facts on the result screen; excluded facts are not sent.
+
+## 3-step flow (Dec 2026 pivot) — what the app does now
+
+- Sidebar steps: **01 채용공고** (job-input, job-review, src-select, src-result…) → **02 성과 인터뷰** (interview) → **03 역량 매칭표** (match). Old views (summary, cards, card, map, rank, report) still exist in code but the flow no longer routes to them.
+- Research material is **optional**: `src-select` has "자료 없이 시작" (`skipSource` → source kind `"none"`; the interview then asks an intro question about the research first).
+- Interview engine is client-side (`nextStep(e)` in index.html): intro (only without material) → one **main** question per active competency (AI `planQuestion`, falls back to `templateQ`) → at most one **follow-up** per competency, decided by rules, not AI: `own` when the answer has no personal-work signal (`hasOwn`), `num` when it has no measurable change (`hasMetric`). Follow-ups are shown as "AI가 먼저 물어요". `askMore` (matching table "질문 하나 더") sets `e.forceComp` → follow-up `more`.
+- Live table: right side of the interview shows each competency with a rule-based row (`ruleRow`: `actionFrom`, `metricFrom`, `levelOf`).
+- "역량별 매칭표 만들기" → `buildTable()` calls `matchRow` **in parallel** for competencies whose answers changed (`sigFor`), keeps rule rows if a call fails, sets `S.doneAt` (timer = doneAt − startedAt, shown as "완성까지 걸린 시간").
+- Matching table view `match`: stats, table (요구 역량 + 공고 문구 | 내 근거 문장 | 정량 성과 | 매칭 정도 강/중/약/보완 필요 + reason | 출처), per-row 수정 (`editRow`, user's own text allowed) and 질문 하나 더, team results card (paper findings, never in the table), cover-letter paragraph + likely questions (`makeDraft` → `draftStory` with `draftFromTable()`), copy (`tableText`), download (`matchDocHTML`, standalone HTML), print.
+- New AI tasks (server `_tasks.js` + `MockAI`):
+  | task | output |
+  |---|---|
+  | planQuestion {comp:{name,quote}, jobTitle, topic, facts:[{text}], recent} | {question, fallback?} — question rejected (→ template) if it has numbers not in the inputs, wrong length, no Korean in ko mode |
+  | matchRow {comp, answers:[text], context, facts:[{id,text,page,excerpt}], topic} | {sentence, metric, level strong/partial/weak/none, reason, facts:[ids]} — numbers checked against answers (+ cited facts); metric falls back to `metricFrom`; **level is decided by rules, the model can only lower it**; a fact is kept only if the sentence mentions it |
+- `extractCompetencies` now drops non-skills (급여, 근무지, 전형, 병역…) and degree-only lines, maps paraphrased quotes back to the closest real JD line, and falls back to the JD's own bullet lines when the model fails.
+- `analyzeSource`: sends at most ~45k chars (abstract/contributions/results/setup pages first), findings have `kind` result/claim/contribution.
+- Same rules exist twice — keep in sync: `hasOwn`/`ME_RE`/`DID_RE`/`TEAM_RE`, `CHANGE_RE`, `metricFrom`, `actionFrom`, `levelOf` in index.html and api/_tasks.js.
+- Local test: `/home/claude/test/harness2.js` style — fake gateway that rejects `temperature`/`max_tokens` for gpt-5 models and returns invented numbers to check the guards.
 
 ## Status (2026-11-06)
 

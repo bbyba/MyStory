@@ -41,8 +41,9 @@ drag in everything in this folder (keep the `api` folder) → **Commit**.
 |---|---|
 | `FACTCHAT_API_KEY` | the key from step 1 |
 | `FACTCHAT_BASE_URL` | `https://api.baze.co/v1/gateway` (KU docs) — if your API key page shows a different Gateway URL, use that one. No trailing `/` |
-| `FACTCHAT_MODEL` | `claude-sonnet-5` — main model (paper analysis, STAR card, matching, ranking) |
-| `FACTCHAT_MODEL_FAST` | `claude-haiku-5-5` — cheaper model (interview questions, competencies, summary) |
+| `FACTCHAT_MODEL` | leave **empty** → the server picks a free KU model automatically (Solar Mini 4, else SAIT 3 Pro). Only set it to force a specific model id |
+| `FACTCHAT_MODEL_FAST` | leave empty (same model) |
+| `FACTCHAT_REASONING` | optional: `minimal` (default, fastest) or `low` (a bit better, slower) |
 | `ACCESS_CODE` | optional but recommended, e.g. `MYSTORY2026` — testers type it once |
 
 3. **Deployments → ⋯ → Redeploy** so the new settings are used.
@@ -50,8 +51,8 @@ drag in everything in this folder (keep the `api` folder) → **Commit**.
 ## 4. Check it works
 
 - `https://<your-app>.vercel.app/api/health` → should show `"configured":true`
-- `https://<your-app>.vercel.app/api/health?models=1&code=<ACCESS_CODE>` → lists the model IDs your key can call.
-  If your `FACTCHAT_MODEL` is not in the list, change it and redeploy.
+- `https://<your-app>.vercel.app/api/health?models=1&code=<ACCESS_CODE>` → `modelInUse` shows the model the app uses, `models` lists the IDs your key can call.
+  `<ACCESS_CODE>` is the tester code you set in Vercel (not the API key).
 - Open the app, run one full session yourself.
 - Vercel → project → **Logs**: every AI call prints its `credits` (from the gateway's `billing.deducted_credit`). Add them up for one session
   (about 13 calls) and multiply by the number of testers to check it fits your 5,000 monthly credits.
@@ -59,7 +60,7 @@ drag in everything in this folder (keep the `api` folder) → **Commit**.
 | Error shown in the app | Meaning → fix |
 |---|---|
 | AI 게이트웨이 오류 401 | wrong / missing key → step 3 |
-| AI 게이트웨이 오류 403 | free model (gpt-5-nano, SAIT) or no permission → pick another model ID |
+| AI 게이트웨이 오류 403 | your key can't use this model → check the list at `/api/health?models=1&code=…` |
 | AI 게이트웨이 오류 404 | wrong model ID or Base URL → step 4 |
 | AI 게이트웨이 오류 402 / 429 | credits used up / too many calls → wait or lower usage |
 | AI 응답 시간이 초과됐어요 | model too slow → try a faster model |

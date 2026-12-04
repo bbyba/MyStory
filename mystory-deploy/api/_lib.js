@@ -5,15 +5,20 @@
      FACTCHAT_API_KEY   required. Your FactChat (llm.korea.ac.kr) API key. Never put it in index.html.
      FACTCHAT_BASE_URL  the Gateway URL shown on the API key page
                         (default from the KU docs: https://api.baze.co/v1/gateway)
-     FACTCHAT_MODEL     model id for the main tasks (STAR card, matching, ranking)
-     FACTCHAT_MODEL_FAST optional cheaper model id for simple tasks (questions, competencies, summary)
+     FACTCHAT_MODEL     model id for the main tasks (matching table, paper analysis, draft). Default gpt-5-nano (free on KU FactChat)
+     FACTCHAT_MODEL_FAST optional model id for simple tasks (questions, competencies). Default = FACTCHAT_MODEL
+     FACTCHAT_REASONING optional, for GPT-5 / o-series models: minimal | low | medium | high (default minimal = fastest)
      ACCESS_CODE        optional. If set, testers must enter this code once before using the AI.
 */
 
 const BASE = (process.env.FACTCHAT_BASE_URL || "https://api.baze.co/v1/gateway").replace(/\/+$/, "");
 const KEY = process.env.FACTCHAT_API_KEY || "";
-const MODEL = process.env.FACTCHAT_MODEL || "claude-sonnet-5";
+const MODEL = process.env.FACTCHAT_MODEL || "gpt-5-nano";
 const MODEL_FAST = process.env.FACTCHAT_MODEL_FAST || MODEL;
+const EFFORT = (process.env.FACTCHAT_REASONING || "minimal").trim();
+// GPT-5 and o-series are reasoning models: they take max_completion_tokens (which also covers hidden
+// reasoning tokens), no temperature, and an optional reasoning_effort.
+const isReasoning = m => /^(gpt-5|o\d)/i.test(String(m));
 const ACCESS_CODE = process.env.ACCESS_CODE || "";
 
 /* ---------- gateway call ---------- */
@@ -32,12 +37,20 @@ async function post(body) {
   } finally { clearTimeout(timer); }
 }
 
-async function chat({system, user, fast = false, maxTokens = 1500, temperature = 0.3}) {
+async function chat({system, user, fast = false, maxTokens = 1500, temperature = 0.3, json = false}) {
   if (!KEY) throw new Error("FACTCHAT_API_KEY is not set on the server");
-  const base = {model: fast ? MODEL_FAST : MODEL, messages: [{role: "system", content: system}, {role: "user", content: user}]};
-  let r = await post({...base, max_tokens: Math.max(maxTokens * 2, 2500), temperature});
+  const model = fast ? MODEL_FAST : MODEL;
+  const base = {model, messages: [{role: "system", content: system}, {role: "user", content: user}]};
+  const extras = {};
+  if (json) extras.response_format = {type: "json_object"};      // makes OpenAI models return valid JSON
+  let body;
+  if (isReasoning(model)) {
+    body = {...base, ...extras, max_completion_tokens: Math.max(maxTokens * 4, 4000)};
+    if (EFFORT) body.reasoning_effort = EFFORT;
+  } else body = {...base, ...extras, max_tokens: Math.max(maxTokens * 2, 2500), temperature};
+  let r = await post(body);
   if (r.status === 400) {
-    // some models (e.g. GPT reasoning models) reject max_tokens/temperature → retry with the newer parameter only
+    // the gateway or model rejected an optional parameter → retry with the minimal request
     r = await post({...base, max_completion_tokens: Math.max(maxTokens * 4, 5000)});
   }
   const raw = await r.text();
@@ -83,7 +96,7 @@ async function askJSON(opts) {
     let o = opts;
     if (last && last.finish === "length") o = {...opts, maxTokens: (opts.maxTokens || 1500) * 3};      // answer was cut off → allow more
     else if (last) o = {...opts, user: opts.user + "\n\n[중요] 앞선 응답이 올바른 JSON이 아니었어요. 설명이나 코드블록 없이 { 로 시작해서 } 로 끝나는 JSON 객체 하나만 출력하세요."};
-    const res = await chat(o);
+    const res = await chat({json: true, ...o});
     credits += Number(res.credits) || 0; tokens.in += res.tokens.in; tokens.out += res.tokens.out;
     try { const out = parseJSON(res.text); out._credits = credits; out._tokens = tokens; return out; }
     catch (e) {
@@ -117,4 +130,4 @@ const SYSTEM = `너는 'My Story' 서비스의 AI야. 대학원생과 연구 경
 3. 출력은 한국어로 쓴다. 기술 용어, 모델명, 논문 제목은 원문을 유지해도 된다.
 4. 요청한 JSON 객체 하나만 출력한다. 마크다운, 코드블록, 설명 문장은 쓰지 않는다.`;
 
-module.exports = {BASE, KEY, MODEL, MODEL_FAST, ACCESS_CODE, chat, askJSON, norm, short, arr, numbersIn, transcriptText, userText, SYSTEM};
+module.exports = {BASE, KEY, MODEL, MODEL_FAST, EFFORT, ACCESS_CODE, chat, askJSON, norm, short, arr, numbersIn, transcriptText, userText, SYSTEM};
