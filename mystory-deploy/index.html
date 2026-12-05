@@ -34,6 +34,13 @@ a{color:var(--teal)}
 .side .spacer{flex:1}
 .profile-link{display:flex;align-items:center;gap:10px;border:0;background:transparent;text-align:left;padding:10px 10px;border-radius:12px;color:var(--ink);margin-bottom:4px}
 .profile-link:hover,.profile-link.on{background:rgba(255,255,255,.7)}
+.accline{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-6px 0 18px;font-size:14px;color:var(--muted)}.accline b{color:var(--ink)}
+.acchead{display:flex;align-items:center;gap:14px}.acchead b{display:block;font-size:17px}.acchead small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+.avatar.big{width:46px;height:46px;border-radius:50%;background:var(--teal);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:19px;flex:none}
+.accrow{display:flex;align-items:center;gap:16px;padding:12px 0;border-top:1px solid var(--line)}.accrow:first-child{border-top:0;padding-top:0}.accrow:last-of-type{padding-bottom:0}
+.accrow>div:first-child{flex:1;min-width:0}.accrow b{display:block;font-size:14.5px}.accrow small{display:block;color:var(--muted);font-size:13px;line-height:1.5;margin-top:2px}
+.accdanger{border-color:#F0D2CC}.btn.danger{color:#B4432F;border-color:#E9B9AF}.btn.danger:hover{background:#FCEFEC}
+@media (max-width:760px){.accrow{flex-direction:column;align-items:stretch}.accrow .btn{align-self:flex-start}}
 .profile-link .avatar{width:34px;height:34px;border-radius:50%;background:var(--teal);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none;font-size:15px}
 .profile-link b{display:block;font-size:14.5px;font-weight:700}
 .profile-link small{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px}
@@ -345,7 +352,7 @@ function getCode(){ try { return localStorage.getItem("mystory-access-code") || 
 function setCode(c){ ui.code = c; try { if (c) localStorage.setItem("mystory-access-code", c); else localStorage.removeItem("mystory-access-code"); } catch(e){} }
 function askAccessCode(wrong){
   return new Promise(resolve => {
-    ui.modal = {title:"참여 코드를 입력해 주세요", body:`<p class="mbody">테스트 참여자에게 안내된 코드를 입력하면 AI 기능을 사용할 수 있어요.</p>
+    ui.modal = {title:"참여 코드를 입력해 주세요", body:`<p class="mbody">안내받은 참여 코드를 입력하면 AI 기능을 사용할 수 있어요.</p>
       <input class="inp" id="codeIn" placeholder="참여 코드" autocomplete="off">${wrong ? `<p class="mnote" style="color:var(--red)">코드가 맞지 않아요. 다시 확인해 주세요.</p>` : ""}`,
       acts:[{label:"취소", fn:() => { closeModal(); resolve(null); }}, {label:"확인", p:true, fn:() => { const v = ($("#codeIn").value || "").trim(); if (!v) return; setCode(v); closeModal(); resolve(v); }}]};
     renderLayer(); setTimeout(() => { const i = $("#codeIn"); if (i) i.focus(); }, 30);
@@ -373,6 +380,8 @@ const AI = {
 };
 /* Switch to the real AI when this page is served together with the AI server (e.g. on Vercel). */
 async function detectAI(){
+  // "#demo" in the URL keeps the built-in demo AI even on the deployed site (no API key or access code needed)
+  if (/(^#|[#&,-])demo\b/i.test(location.hash)) { CONFIG.AI_MODE = "mock"; CONFIG.TEST_FILL = true; return render(); }
   try {
     const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 4000);
     const r = await fetch(CONFIG.HEALTH_ENDPOINT, {signal:ctrl.signal, cache:"no-store"}); clearTimeout(t);
@@ -873,17 +882,42 @@ function demoTask(){
   const t = freshState(); t.demo = true; t.started = true; t.view = "job-input"; t.name = "영상 AI R&D 지원";
   Object.assign(t.job, DEMO_JOB); return t;
 }
+/* ---- accounts on this device ----
+   Each account has its own tasks and profile, stored under its own key. The first account ("default")
+   uses the original key, so data saved before accounts existed stays in place. */
+const ACC_KEY = "mystory-accounts";
+function loadAcc(){
+  let a = null; try { a = JSON.parse(localStorage.getItem(ACC_KEY) || "null"); } catch(e){}
+  if (!a || !Array.isArray(a.list) || !a.list.length) {
+    let name = ""; try { const o = JSON.parse(localStorage.getItem(CONFIG.STORAGE_KEY + "-tasks") || "null"); name = (o && o.profile && o.profile.name) || ""; } catch(e){}
+    a = {list:[{id:"default", name:name || "내 계정", created:Date.now(), used:Date.now()}], current:"default"};
+  }
+  if (!a.list.some(x => x.id === a.current)) a.current = a.list[0].id;
+  return a;
+}
+let ACC = loadAcc();
+function saveAcc(){ try { localStorage.setItem(ACC_KEY, JSON.stringify(ACC)); } catch(e){} }
+const storeKey = id => CONFIG.STORAGE_KEY + "-tasks" + ((id || ACC.current) === "default" ? "" : "@" + (id || ACC.current));
+const curAcc = () => ACC.list.find(x => x.id === ACC.current) || ACC.list[0];
+let quotaWarned = false;
+function writeStore(){
+  try { localStorage.setItem(storeKey(), JSON.stringify(STORE)); return true; }
+  catch(e) {
+    if (!quotaWarned) { quotaWarned = true; setTimeout(() => popup({title:"저장 공간이 부족해요", text:"이 브라우저의 저장 공간이 가득 찼어요. 내 계정에서 백업 파일을 내려받고, 끝난 작업을 삭제해 주세요."}), 0); }
+    return false;
+  }
+}
 let STORE = loadStore();
 let S = STORE.tasks.find(t => t.id === STORE.cur) || freshState();
+saveAcc();
 const ui = {lang:(() => { try { return localStorage.getItem("mystory-lang") === "en" ? "en" : "ko"; } catch(e) { return "ko"; } })(), home:true, busy:false, busyText:"", modal:null, drawer:null, toast:null, dlNs:undefined};
 
 function loadStore(){
   let st = null;
-  try { const t = localStorage.getItem(CONFIG.STORAGE_KEY + "-tasks"); st = t ? JSON.parse(t) : null; } catch(e){}
+  try { const t = localStorage.getItem(storeKey()); st = t ? JSON.parse(t) : null; } catch(e){}
   if (!st || !Array.isArray(st.tasks)) {
     st = {tasks:[], cur:null};
-    try { const old = localStorage.getItem(CONFIG.STORAGE_KEY); if (old) { const o = JSON.parse(old); if (o && o.started) { o.id = o.id || uid("w"); st.tasks.push(o); } } } catch(e){}
-    if (!st.tasks.length) st.tasks.push(demoTask());
+    if (ACC.current === "default") try { const old = localStorage.getItem(CONFIG.STORAGE_KEY); if (old) { const o = JSON.parse(old); if (o && o.started) { o.id = o.id || uid("w"); st.tasks.push(o); } } } catch(e){}
   }
   st.tasks.forEach(t => { t.id = t.id || uid("w"); });
   return st;
@@ -891,17 +925,49 @@ function loadStore(){
 function save(){
   if (!STORE.tasks.includes(S)) return;
   S.updated = Date.now(); STORE.cur = S.id;
-  try { localStorage.setItem(CONFIG.STORAGE_KEY + "-tasks", JSON.stringify(STORE)); } catch(e){}
+  writeStore();
 }
 const DEGREES = ["학부 연구생", "석사 과정", "석사 졸업", "박사 과정", "박사 졸업", "기타"];
 function prof(){ return STORE.profile || {}; }
+function switchAccount(id, skipSave){
+  if (!skipSave) { const d = getDirty(); if (d) d.save(); if (STORE.tasks.includes(S)) save(); else writeStore(); }
+  ACC.current = id; const a = curAcc(); a.used = Date.now(); saveAcc();
+  STORE = loadStore(); S = freshState(); STORE.cur = null;
+  ui.page = null; ui.home = true; ui.drawer = null; quotaWarned = false;
+  render(); window.scrollTo(0, 0);
+}
+function accNameModal(title, value, done){
+  ui.modal = {title, body:`<p class="mbody">계정 이름은 이 기기에서 계정을 구분하는 데만 쓰여요.</p><input class="inp" id="accName" maxlength="30" placeholder="예: 김연구, 비전 AI 지원용" value="${esc(value || "")}">`,
+    acts:[{label:"취소", fn:closeModal}, {label:"확인", p:true, fn:() => {
+      const v = ($("#accName").value || "").trim();
+      if (!v) return toast("계정 이름을 입력해 주세요.");
+      if (ACC.list.some(x => x.name === v && x.name !== value)) return toast("같은 이름의 계정이 이미 있어요.");
+      closeModal(); done(v);
+    }}]};
+  renderLayer(); setTimeout(() => { const i = $("#accName"); if (i) { i.focus(); i.select(); } }, 30);
+}
+async function importBackup(file){
+  if (!file) return;
+  if (file.size > 30 * 1024 * 1024) return popup({title:"파일이 너무 커요", text:"30MB 이하의 My Story 백업 파일만 불러올 수 있어요."});
+  let o = null; try { o = JSON.parse(await file.text()); } catch(e) {}
+  if (!o || o.app !== "mystory" || !o.store || !Array.isArray(o.store.tasks)) return popup({title:"My Story 백업 파일이 아니에요", text:"내 계정 → 백업 파일 내려받기로 만든 .json 파일을 선택해 주세요."});
+  let name = String((o.account && o.account.name) || (o.store.profile && o.store.profile.name) || "불러온 계정").slice(0, 30), n = 2, base = name;
+  while (ACC.list.some(x => x.name === name)) name = `${base} (${n++})`;
+  const id = uid("a");
+  o.store.tasks.forEach(t => { t.id = t.id || uid("w"); }); o.store.cur = null;
+  try { localStorage.setItem(storeKey(id), JSON.stringify(o.store)); }
+  catch(e) { return popup({title:"저장 공간이 부족해요", text:"이 브라우저에 백업을 불러올 공간이 없어요. 끝난 작업이나 계정을 삭제한 뒤 다시 시도해 주세요."}); }
+  ACC.list.push({id, name, created:Date.now(), used:Date.now()});
+  switchAccount(id); logEv("account_imported", {tasks:o.store.tasks.length});
+  popup({title:"백업을 불러왔어요", text:`“${name}” 계정으로 지원 작업 ${o.store.tasks.filter(t => !t.demo).length}개를 불러왔어요.`});
+}
 function profInitial(){ const n = (prof().name || "").trim(); return n ? n[0].toUpperCase() : "👤"; }
 function profSub(){ const p = prof(); return [p.school, p.degree].filter(Boolean).join(" · "); }
 function profContext(){
   const p = prof(); if (!p.name && !p.major && !p.degree && !p.field) return null;
   return {degree:p.degree || "", major:p.major || "", field:p.field || "", interest:p.interest || ""};   // name/school are not sent to the AI
 }
-function saveStore(){ try { localStorage.setItem(CONFIG.STORAGE_KEY + "-tasks", JSON.stringify(STORE)); } catch(e){} }
+function saveStore(){ writeStore(); }
 function isEmptyTask(t){ return !t.demo && !t.job.title && !t.job.jd && !t.sources.length && !t.exps.length; }
 function cleanEmptyTasks(){ const n = STORE.tasks.length; STORE.tasks = STORE.tasks.filter(t => !isEmptyTask(t)); if (STORE.tasks.length !== n) { if (!STORE.tasks.includes(S)) STORE.cur = null; saveStore(); } }
 function taskName(t){ return t.name || (t.job.title ? t.job.title + " 지원" : "새 지원 작업"); }
@@ -960,7 +1026,7 @@ async function runAI(task, input, busyText){
 const EN = {
   /* navigation & common */
   "나의 지원 작업":"My applications","목표 직무":"Target job","연구 자료":"Research materials","AI 인터뷰":"AI interview","경험 카드":"Experience cards","직무 연결":"Job matching","보고서":"Report","데이터 관리":"Data management",
-  "자동 저장됨":"Auto-saved","작업 목록":"Task list","프로필":"Profile","프로필을 입력해 주세요":"Add your profile","이전":"Back","다음":"Next","취소":"Cancel","닫기":"Close","닫기 ✕":"Close ✕","저장":"Save","확인":"OK","수정":"Edit","삭제":"Delete","제외":"Exclude","다시 포함":"Include again","추가":"Add","추가 →":"Add →","선택":"optional","선택하세요":"Select","필수":"required","제거":"Remove","돌아가기":"Back","관리 →":"Manage →","상세 →":"Details →","접기":"Collapse","목록으로":"Back to list","이어하기":"Continue","새로 시작":"Start new","새 지원 작업":"New application","진행 중인 작업":"In progress","작업 삭제":"Delete task",
+  "자동 저장됨":"Auto-saved","AI 모드":"AI mode","데모 모드":"Demo mode","실제 AI가 답변을 만들어요":"Answers are generated by the real AI","API 키 없이 규칙 기반 데모 AI로 동작해요. 입력 내용은 외부로 전송되지 않아요.":"Runs on the rule-based demo AI without an API key. Nothing you enter is sent outside.","작업 목록":"Task list","프로필":"Profile","프로필을 입력해 주세요":"Add your profile","이전":"Back","다음":"Next","취소":"Cancel","닫기":"Close","닫기 ✕":"Close ✕","저장":"Save","확인":"OK","수정":"Edit","삭제":"Delete","제외":"Exclude","다시 포함":"Include again","추가":"Add","추가 →":"Add →","선택":"optional","선택하세요":"Select","필수":"required","제거":"Remove","돌아가기":"Back","관리 →":"Manage →","상세 →":"Details →","접기":"Collapse","목록으로":"Back to list","이어하기":"Continue","새로 시작":"Start new","새 지원 작업":"New application","진행 중인 작업":"In progress","작업 삭제":"Delete task",
   "연구 경험을 나의 이야기로":"Turn your research into your story","지원 직무에 맞는 경험을 함께 정리해 보세요.":"Let's organize the experiences that fit the job you're applying for.","직무를 정하고 연구 경험을 연결합니다.":"Choose a job and connect your research experience.","작업을 왼쪽으로 밀거나 휴지통을 눌러 삭제할 수 있어요.":"Swipe a task left or tap the trash icon to delete it.",
   "목표 직무 입력 중":"Entering target job","연구 자료 등록 중":"Adding research materials","AI 인터뷰 진행 중":"AI interview in progress","경험 카드 검토 중":"Reviewing experience cards","직무 연결 중":"Matching to the job","보고서 확인 중":"Reviewing report",
   /* labels */
@@ -1050,7 +1116,7 @@ const EN = {
   "응답을 받지 못했어요":"No response received","입력한 내용은 저장되어 있어요. 같은 단계에서 다시 시작합니다.":"Your input is saved. We'll restart from the same step.","저장된 답변을 유지하고 같은 질문에서 다시 시작합니다.":"Your saved answers are kept and we restart from the same question.","답변 수정":"Edit answer","다시 시도":"Try again",
   "세션을 다시 확인해 주세요":"Please check your session","자료 접근을 잠시 중단하고 작업 세션을 복구합니다.":"Access to materials is paused while we restore your session.","시작 화면":"Start screen","세션 복구":"Restore session","세션을 복구했어요":"Session restored","가장 최근에 저장된 내용으로 작업을 다시 열었어요.":"Reopened the task with the most recently saved content.","작업을 찾을 수 없어요":"Task not found","다른 창에서 이 작업이 변경되었어요.":"This task was changed in another window.","다른 창에서 이 작업이 삭제되었어요.":"This task was deleted in another window.","다른 창에서 이 작업이 삭제되었어요. 작업 목록으로 이동했어요.":"This task was deleted in another window. Moved to the task list.","다른 창에서 이 작업이 변경되었어요. 최신 내용으로 다시 불러와야 해요.":"This task was changed in another window. It needs to reload the latest content.",
   "자료를 볼 수 없어요":"Material unavailable","삭제되었거나 접근할 수 없는 자료입니다.":"This material was deleted or can't be accessed.","내 작업으로 돌아가기":"Back to my task","자료가 삭제되어 원문을 열 수 없어요. 경험 카드에 정리된 내용은 그대로 남아 있어요.":"The material was deleted, so the original can't be opened. Your experience cards are unchanged.","보관 설정에 따라 원문이 삭제되었어요. 경험 카드와 보고서의 내용은 유지돼요.":"The original was deleted per your retention setting. Cards and reports are kept.","이 인터뷰에 연결된 자료가 삭제되었어요.":"The material for this interview was deleted.",
-  "참여 코드를 입력해 주세요":"Enter your access code","테스트 참여자에게 안내된 코드를 입력하면 AI 기능을 사용할 수 있어요.":"Enter the code you received as a test participant to use the AI features.","@참여 코드":"Access code","코드가 맞지 않아요. 다시 확인해 주세요.":"The code is incorrect. Please check it.","참여 코드가 필요해요":"An access code is needed","서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.":"Couldn't connect to the server. Check your internet connection.","서버에 연결하지 못했어요.":"Couldn't connect to the server.","AI 응답 형식이 올바르지 않아요":"The AI response format was invalid","AI 응답 시간이 초과됐어요":"The AI took too long to respond","AI 게이트웨이에 연결하지 못했어요":"Couldn't connect to the AI gateway",
+  "참여 코드를 입력해 주세요":"Enter your access code","내 계정":"My account","My Story에 의견을 남겨 주세요":"Tell us what you think of My Story","더 나은 서비스를 만드는 데 큰 도움이 돼요.":"It really helps us make the service better.","의견 보내기 ↗":"Send feedback ↗","안내받은 참여 코드를 입력하면 AI 기능을 사용할 수 있어요.":"Enter the access code you received to use the AI features.","한 번 입력하면 이 계정의 모든 지원 작업에 사용돼요. 보고서에 표시되고, AI 인터뷰가 내 학위 과정과 연구 분야에 맞게 질문해요.":"Entered once and used for every application in this account. It appears in reports, and the AI interview adapts its questions to your degree and research field.","계정마다 지원 작업과 프로필이 따로 저장돼요. 진행 상황은 이 브라우저에 자동으로 저장되고, 백업 파일로 다른 기기에 옮길 수 있어요.":"Each account keeps its own applications and profile. Progress is saved automatically in this browser, and a backup file moves it to another device.","이름 바꾸기":"Rename","프로필 저장":"Save profile","이름과 학교는 보고서에만 표시되고 AI에는 보내지 않아요.":"Name and school appear only in reports and are never sent to the AI.","진행 상황 백업":"Back up progress","백업 파일 내려받기":"Download backup file","이 계정의 지원 작업·인터뷰·경험 카드·프로필을 파일 하나로 저장해요. 다른 기기나 브라우저에서 불러올 수 있어요.":"Saves this account's applications, interviews, experience cards and profile in one file you can load on another device or browser.","내려받기":"Download","백업 파일 불러오기":"Load backup file","내려받은 백업 파일을 새 계정으로 불러와요. 지금 계정의 내용은 바뀌지 않아요.":"Loads a backup file as a new account. Your current account is not changed.","파일 선택":"Choose file","계정 전환":"Switch account","계정 추가":"Add account","이 계정으로 전환":"Switch to this account","계정 삭제":"Delete account","새 계정 만들기":"Create a new account","같은 기기를 여러 사람이 쓰거나, 지원 분야별로 나눠 관리할 때 사용해요.":"Use it when several people share a device, or to keep applications for different fields apart.","＋ 새 계정":"＋ New account","이 계정의 모든 지원 작업, 연구 자료, 인터뷰, 경험 카드, 보고서와 프로필이 이 브라우저에서 삭제돼요. 되돌릴 수 없으니 필요하면 먼저 백업 파일을 내려받으세요.":"All applications, materials, interviews, cards, reports and the profile of this account are deleted from this browser. This cannot be undone, so download a backup first if you need it.","계정 이름 바꾸기":"Rename account","계정 이름은 이 기기에서 계정을 구분하는 데만 쓰여요.":"The account name is only used to tell accounts apart on this device.","계정 이름을 입력해 주세요.":"Enter an account name.","같은 이름의 계정이 이미 있어요.":"An account with this name already exists.","계정 이름을 바꿨어요.":"Account renamed.","새 계정을 만들었어요":"New account created","계정을 삭제했어요":"Account deleted","삭제되는 내용을 확인했어요":"I understand what will be deleted","삭제되는 내용을 확인해 주세요.":"Please confirm what will be deleted.","지원 작업 · 연구 자료 · 인터뷰 답변 · 경험 카드":"Applications · materials · interview answers · experience cards","직무 연결 · 보고서 · 프로필":"Job matching · reports · profile","이 브라우저에서 완전히 삭제되고 되돌릴 수 없어요. 이미 내려받은 백업 파일과 보고서는 기기에서 따로 관리해 주세요.":"It is permanently deleted from this browser. Backup files and reports you already downloaded stay on your device.","백업 파일을 내려받았어요.":"Backup file downloaded.","백업을 불러왔어요":"Backup loaded","My Story 백업 파일이 아니에요":"This is not a My Story backup file","저장 공간이 부족해요":"Storage is full","계정 관리 →":"Manage account →","계정 전환·관리 →":"Switch or manage accounts →","내 계정 관리":"Manage my account","코드 없이 데모로 체험하기":"Try the demo without a code","코드가 없으면 데모 모드로 체험할 수 있어요. 규칙 기반 데모 AI로 전체 흐름을 볼 수 있고, 입력 내용은 외부로 전송되지 않아요.":"No code? Try demo mode: the rule-based demo AI shows the whole flow, and nothing you enter is sent outside.","테스트 참여자에게 안내된 코드를 입력하면 AI 기능을 사용할 수 있어요.":"Enter the code you received as a test participant to use the AI features.","@참여 코드":"Access code","코드가 맞지 않아요. 다시 확인해 주세요.":"The code is incorrect. Please check it.","참여 코드가 필요해요":"An access code is needed","서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.":"Couldn't connect to the server. Check your internet connection.","서버에 연결하지 못했어요.":"Couldn't connect to the server.","AI 응답 형식이 올바르지 않아요":"The AI response format was invalid","AI 응답 시간이 초과됐어요":"The AI took too long to respond","AI 게이트웨이에 연결하지 못했어요":"Couldn't connect to the AI gateway",
   /* test tools */
   "테스트 도구":"Test tools","공통 안내 화면을 직접 확인할 수 있어요. 실제 사용자 테스트 전에는 CONFIG.TEST_FILL을 false로 바꿔 주세요.":"Preview the common notice screens here. Before real user tests, set CONFIG.TEST_FILL to false.","다음 AI 응답을 실패시키기":"Make the next AI response fail","→ 응답을 받지 못했어요":"→ No response received","세션 확인 화면 보기":"Show session check screen","→ 세션을 다시 확인해 주세요":"→ Please check your session","자료 접근 불가 화면 보기":"Show material-unavailable screen","→ 자료를 볼 수 없어요":"→ Material unavailable","“변경한 내용을 저장할까요?”는 답변·직접 입력을 작성하다가 다른 메뉴로 이동하면 나타나요.":"“Save your changes?” appears when you leave another menu while typing an answer or manual entry.","다음 AI 응답이 한 번 실패해요.":"The next AI response will fail once.","작업을 연 상태에서 확인할 수 있어요.":"Open a task to check this.","(테스트) 다른 창에서 이 작업이 변경되었어요.":"(Test) This task was changed in another window.","(테스트) 자료가 삭제되었거나 보관 기간이 지났어요.":"(Test) The material was deleted or its retention period ended.","응답 시간 초과 (테스트)":"Response timed out (test)",
   "연구 개요":"Research overview","AI 요약":"AI summary","문제":"Problem","방법":"Method","실험":"Experiments","연구팀 전체의 내용을 요약한 거예요. 인터뷰에서 이 중 내가 맡은 실험을 물어볼게요.":"This summarizes the whole team's work. The interview will ask which of these experiments you handled.",
@@ -1218,7 +1284,7 @@ function render(){
       <button class="task" data-act="home">나의 지원 작업</button>
       ${STEPS.map((s, i) => `<button class="step ${i === cur ? "on" : ""} ${inTask ? "" : "idle"}" data-act="step" data-i="${i}" ${inTask && s.on() && !ui.busy ? "" : "disabled"}><span class="n">${s.n}</span>${s.label}${inTask && s.done() ? `<span class="ck">✓</span>` : ""}</button>`).join("")}
       <div class="spacer"></div>
-      <button class="profile-link ${ui.page === "profile" ? "on" : ""}" data-act="go" data-to="profile"><span class="avatar">${esc(profInitial())}</span><span><b>${esc(STORE.profile && STORE.profile.name ? STORE.profile.name : "프로필")}</b><small>${esc(profSub() || "프로필을 입력해 주세요")}</small></span></button>
+      <button class="profile-link ${ui.page === "profile" ? "on" : ""}" data-act="go" data-to="profile"><span class="avatar">${esc(profInitial())}</span><span><b data-keep>${esc(curAcc().name)}</b><small data-keep>${ACC.list.length > 1 ? L(`계정 ${ACC.list.length}개 · `, `${ACC.list.length} accounts · `) : ""}${esc(profSub() || (prof().name ? L("내 계정 관리", "Manage my account") : L("프로필을 입력해 주세요", "Add your profile")))}</small></span></button>
       <button class="sub" data-act="go" data-to="data" ${inTask ? "" : "disabled"}>데이터 관리</button>
     </aside>
     <main>
@@ -1256,6 +1322,7 @@ VIEWS["start"] = () => {
   return `
   <h1>연구 경험을 나의 이야기로</h1>
   <p class="lead">지원 직무에 맞는 경험을 함께 정리해 보세요.</p>
+  <div class="accline"><span data-keep>${curAcc().name === "내 계정" ? L("진행 상황은 자동으로 저장돼요", "Your progress is saved automatically") : L(`<b>${esc(curAcc().name)}</b> 님의 작업 · 진행 상황은 자동으로 저장돼요`, `<b>${esc(curAcc().name)}</b> · your progress is saved automatically`)}</span><button class="btn link" data-act="go" data-to="profile">${ACC.list.length > 1 ? "계정 전환·관리 →" : "계정 관리 →"}</button></div>
   <div class="newtask">
     <div class="ico">${ICON_DOC}</div>
     <div class="tx"><b>새 지원 작업</b><span>직무를 정하고 연구 경험을 연결합니다.</span></div>
@@ -1273,10 +1340,18 @@ VIEWS["start"] = () => {
   <p class="hint">작업을 왼쪽으로 밀거나 휴지통을 눌러 삭제할 수 있어요.</p>` : ""}`;
 };
 VIEWS["profile"] = () => {
-  const p = prof();
+  const p = prof(), me = curAcc();
+  const others = ACC.list.filter(x => x.id !== me.id).sort((x, y) => (y.used || 0) - (x.used || 0));
+  const count = id => { try { const o = JSON.parse(localStorage.getItem(storeKey(id)) || "null"); return o && Array.isArray(o.tasks) ? o.tasks.filter(t => !t.demo).length : 0; } catch(e) { return 0; } };
   return `
-  <h1>내 프로필</h1>
-  <p class="lead">한 번 입력하면 모든 지원 작업에 사용돼요. 보고서에 표시되고, AI 인터뷰가 내 학위 과정과 연구 분야에 맞게 질문해요.</p>
+  <h1>내 계정</h1>
+  <p class="lead">계정마다 지원 작업과 프로필이 따로 저장돼요. 진행 상황은 이 브라우저에 자동으로 저장되고, 백업 파일로 다른 기기에 옮길 수 있어요.</p>
+  <div class="card">
+    <div class="acchead"><span class="avatar big">${esc(profInitial())}</span><div><b data-keep>${esc(me.name)}</b><small data-keep>${L(`지원 작업 ${count(me.id)}개`, `${count(me.id)} application(s)`)}${me.created ? " · " + L("만든 날 ", "created ") + new Date(me.created).toLocaleDateString(ui.lang === "en" ? "en-US" : "ko-KR") : ""}</small></div>
+      <span style="flex:1"></span><button class="btn sm" data-act="accRename">이름 바꾸기</button></div>
+  </div>
+  <h2 class="sec">프로필</h2>
+  <p class="small muted" style="margin-top:-4px">한 번 입력하면 이 계정의 모든 지원 작업에 사용돼요. 보고서에 표시되고, AI 인터뷰가 내 학위 과정과 연구 분야에 맞게 질문해요.</p>
   <div class="card">
     <div class="grid2">
       <div class="field"><label class="f">이름</label><input class="inp" id="pName" value="${esc(p.name || "")}" placeholder="예: 김연구"></div>
@@ -1286,9 +1361,28 @@ VIEWS["profile"] = () => {
     </div>
     <div class="field"><label class="f">연구 분야 <small>키워드를 쉼표로 구분</small></label><input class="inp" id="pField" value="${esc(p.field || "")}" placeholder="예: 컴퓨터 비전, 이미지 분류, 모델 평가"></div>
     <div class="field" style="margin-bottom:0"><label class="f">관심 직무 <small>선택</small></label><input class="inp" id="pInterest" value="${esc(p.interest || "")}" placeholder="예: 비전 AI R&D, 머신러닝 엔지니어"></div>
+    <div class="nav" style="margin-top:14px"><span class="small muted">이름과 학교는 보고서에만 표시되고 AI에는 보내지 않아요.</span><button class="btn p" data-act="saveProfile">프로필 저장</button></div>
   </div>
-  <div class="card soft small">이름과 학교는 보고서에만 표시되고 AI에는 보내지 않아요. 학위 과정·전공·연구 분야만 질문을 맞추는 데 사용해요. 모든 내용은 이 브라우저에만 저장돼요.</div>
-  <div class="nav"><button class="btn" data-act="profileBack">돌아가기</button><button class="btn p" data-act="saveProfile">저장</button></div>`;
+
+  <h2 class="sec">진행 상황 백업</h2>
+  <div class="card">
+    <div class="accrow"><div><b>백업 파일 내려받기</b><small>이 계정의 지원 작업·인터뷰·경험 카드·프로필을 파일 하나로 저장해요. 다른 기기나 브라우저에서 불러올 수 있어요.</small></div><button class="btn sm" data-act="accExport">내려받기</button></div>
+    <div class="accrow"><div><b>백업 파일 불러오기</b><small>내려받은 백업 파일을 새 계정으로 불러와요. 지금 계정의 내용은 바뀌지 않아요.</small></div><button class="btn sm" data-act="accImport">파일 선택</button></div>
+    <input type="file" id="accFile" accept=".json,application/json" style="display:none">
+  </div>
+
+  <h2 class="sec">계정 ${ACC.list.length > 1 ? "전환" : "추가"}</h2>
+  <div class="card">
+    ${others.map(x => `<div class="accrow"><div><b data-keep>${esc(x.name)}</b><small data-keep>${L(`지원 작업 ${count(x.id)}개`, `${count(x.id)} application(s)`)}${x.used ? " · " + L("최근 사용 ", "last used ") + new Date(x.used).toLocaleDateString(ui.lang === "en" ? "en-US" : "ko-KR") : ""}</small></div>
+      <div class="row" style="gap:6px"><button class="btn sm p" data-act="accSwitch" data-id="${x.id}">이 계정으로 전환</button><button class="icon-btn" data-act="accDelete" data-id="${x.id}" title="계정 삭제" aria-label="계정 삭제">${ICON_TRASH}</button></div></div>`).join("")}
+    <div class="accrow"><div><b>새 계정 만들기</b><small>같은 기기를 여러 사람이 쓰거나, 지원 분야별로 나눠 관리할 때 사용해요.</small></div><button class="btn sm" data-act="accCreate">＋ 새 계정</button></div>
+  </div>
+
+  <h2 class="sec">계정 삭제</h2>
+  <div class="card accdanger">
+    <div class="accrow"><div><b data-keep>${L(`“${esc(me.name)}” 계정 삭제`, `Delete “${esc(me.name)}”`)}</b><small>이 계정의 모든 지원 작업, 연구 자료, 인터뷰, 경험 카드, 보고서와 프로필이 이 브라우저에서 삭제돼요. 되돌릴 수 없으니 필요하면 먼저 백업 파일을 내려받으세요.</small></div><button class="btn sm danger" data-act="accDelete" data-id="${me.id}">계정 삭제</button></div>
+  </div>
+  <div class="nav"><button class="btn" data-act="profileBack">돌아가기</button></div>`;
 };
 VIEWS["job-input"] = () => `
   <h1>어떤 직무에 지원하시나요?</h1>
@@ -1557,11 +1651,9 @@ VIEWS["match"] = () => {
   </div>
   <div class="nav"><button class="btn" data-act="go" data-to="interview">인터뷰로 돌아가기</button>
     <div class="row">${CONFIG.AI_MODE === "remote" ? `<button class="btn" data-act="printReport">PDF로 저장</button>` : ""}<button class="btn p" data-act="download">다운로드</button></div></div>
-  <div class="card soft" style="margin-top:18px">
-    <b>사용해 보신 소감을 알려 주세요</b>
-    <p class="small" style="margin:4px 0 8px">설문에 아래 세션 ID를 함께 적어 주시면 분석에 큰 도움이 돼요. 세션 ID: <b>${esc(S.sessionId)}</b></p>
-    ${CONFIG.FEEDBACK_URL ? `<a class="btn p" href="${esc(CONFIG.FEEDBACK_URL)}" target="_blank" rel="noopener">피드백 설문 열기 ↗</a>` : `<span class="small muted">(피드백 설문 링크가 곧 추가될 예정이에요)</span>`}
-  </div>`;
+  ${CONFIG.FEEDBACK_URL ? `<div class="card soft" style="margin-top:18px"><b>My Story에 의견을 남겨 주세요</b>
+    <p class="small" style="margin:4px 0 8px">더 나은 서비스를 만드는 데 큰 도움이 돼요.</p>
+    <a class="btn" href="${esc(CONFIG.FEEDBACK_URL)}" target="_blank" rel="noopener">의견 보내기 ↗</a></div>` : ""}`;
 };
 
 VIEWS["summary"] = () => {
@@ -1730,11 +1822,9 @@ VIEWS["report"] = () => `
       <button class="btn" data-act="go" data-to="rank">이전</button>
       <button class="btn" data-act="editFromReport">선택 문장 원본 편집</button></div>
     <div class="row"><button class="btn" data-act="copyReport">텍스트 복사</button>${CONFIG.AI_MODE === "remote" ? `<button class="btn" data-act="printReport">PDF로 저장</button>` : ""}<button class="btn p" data-act="download">검토 후 다운로드</button></div></div>
-  <div class="card soft" style="margin-top:18px">
-    <b>사용해 보신 소감을 알려 주세요</b>
-    <p class="small" style="margin:4px 0 8px">설문에 아래 세션 ID를 함께 적어 주시면 분석에 큰 도움이 돼요. 세션 ID: <b>${esc(S.sessionId)}</b></p>
-    ${CONFIG.FEEDBACK_URL ? `<a class="btn p" href="${esc(CONFIG.FEEDBACK_URL)}" target="_blank" rel="noopener">피드백 설문 열기 ↗</a><div class="small muted" style="margin-top:6px">${esc(CONFIG.FEEDBACK_URL)}</div>` : `<span class="small muted">(피드백 설문 링크가 곧 추가될 예정이에요)</span>`}
-  </div>`;
+  ${CONFIG.FEEDBACK_URL ? `<div class="card soft" style="margin-top:18px"><b>My Story에 의견을 남겨 주세요</b>
+    <p class="small" style="margin:4px 0 8px">더 나은 서비스를 만드는 데 큰 도움이 돼요.</p>
+    <a class="btn" href="${esc(CONFIG.FEEDBACK_URL)}" target="_blank" rel="noopener">의견 보내기 ↗</a></div>` : ""}`;
 
 const KIND = {pdf:"논문", github:"GitHub", manual:"직접 입력"};
 const STATUS = {analyzed:"분석 완료", failed:"분석 실패"};
@@ -1972,9 +2062,46 @@ const ACT = {
   saveProfile: () => {
     STORE.profile = {name:$("#pName").value.trim(), school:$("#pSchool").value.trim(), major:$("#pMajor").value.trim(),
       degree:$("#pDegree").value, field:$("#pField").value.trim(), interest:$("#pInterest").value.trim()};
-    saveStore(); logEv("profile_saved"); ACT.profileBack(); popup({title:"프로필을 저장했어요", text:"다음 AI 인터뷰부터 반영돼요."});
+    if (STORE.profile.name && curAcc().name === "내 계정" && !ACC.list.some(x => x.name === STORE.profile.name)) { curAcc().name = STORE.profile.name; saveAcc(); }
+    saveStore(); logEv("profile_saved"); render(); popup({title:"프로필을 저장했어요", text:"다음 AI 인터뷰부터 반영돼요."});
   },
   profileBack: () => { ui.page = null; render(); window.scrollTo(0, 0); },
+  accCreate: () => accNameModal("새 계정 만들기", "", name => {
+    const id = uid("a"); ACC.list.push({id, name, created:Date.now(), used:Date.now()});
+    try { localStorage.setItem(storeKey(id), JSON.stringify({tasks:[], cur:null, profile:{name}})); } catch(e) { return toast("저장 공간이 부족해 계정을 만들지 못했어요."); }
+    switchAccount(id); logEv("account_created"); popup({title:"새 계정을 만들었어요", text:`“${name}” 계정으로 전환했어요. 새 지원 작업을 시작해 보세요.`});
+  }),
+  accRename: () => accNameModal("계정 이름 바꾸기", curAcc().name, name => { curAcc().name = name; saveAcc(); render(); toast("계정 이름을 바꿨어요."); }),
+  accSwitch: d => { if (!ACC.list.some(x => x.id === d.id)) return; switchAccount(d.id); toast(`“${curAcc().name}” 계정으로 전환했어요.`); },
+  accDelete: d => {
+    const a = ACC.list.find(x => x.id === d.id); if (!a) return;
+    const isMe = a.id === ACC.current;
+    ui.modal = {title:`“${a.name}” 계정을 삭제할까요?`, body:`<div class="mlabel">함께 삭제되는 내용</div>
+      <p class="mlist">지원 작업 · 연구 자료 · 인터뷰 답변 · 경험 카드<br>직무 연결 · 보고서 · 프로필</p>
+      <p class="mnote">이 브라우저에서 완전히 삭제되고 되돌릴 수 없어요. 이미 내려받은 백업 파일과 보고서는 기기에서 따로 관리해 주세요.</p>
+      <label class="check" style="margin-top:10px"><input type="checkbox" id="accDelOk"> 삭제되는 내용을 확인했어요</label>`,
+      acts:[{label:"취소", fn:closeModal}, {label:"계정 삭제", p:true, fn:() => {
+        if (!$("#accDelOk").checked) return toast("삭제되는 내용을 확인해 주세요.");
+        closeModal();
+        try { localStorage.removeItem(storeKey(a.id)); } catch(e){}
+        ACC.list = ACC.list.filter(x => x !== a);
+        if (!ACC.list.length) ACC.list.push({id:uid("a"), name:"내 계정", created:Date.now(), used:Date.now()});
+        logEv("account_deleted");
+        if (isMe) switchAccount(ACC.list.sort((x, y) => (y.used || 0) - (x.used || 0))[0].id, true);
+        else { saveAcc(); render(); }
+        popup({title:"계정을 삭제했어요", text:isMe ? `“${a.name}” 계정을 삭제하고 “${curAcc().name}” 계정으로 전환했어요.` : `“${a.name}” 계정을 삭제했어요.`});
+      }}]};
+    renderLayer();
+  },
+  accExport: async () => {
+    if (getDirty()) { getDirty().save(); save(); }
+    const data = JSON.stringify({app:"mystory", kind:"account-backup", version:1, exportedAt:new Date().toISOString(), account:{name:curAcc().name}, store:STORE}, null, 1);
+    const fname = `mystory-backup-${curAcc().name.replace(/[^\w가-힣-]+/g, "_").slice(0, 30)}-${new Date().toISOString().slice(0, 10)}.json`;
+    const r = await saveFile(fname, data, "application/json");
+    if (r === "failed") toast("백업 파일을 내려받지 못했어요. 다시 시도해 주세요.");
+    else if (r !== "declined") { logEv("account_exported"); toast("백업 파일을 내려받았어요."); }
+  },
+  accImport: () => { const f = $("#accFile"); if (f) { f.value = ""; f.click(); } },
   delTask: d => {
     const t = STORE.tasks.find(x => x.id === d.id); if (!t) return;
     ui.modal = {pill:taskName(t), title:"이 작업을 삭제할까요?", body:`<div class="mlabel">함께 삭제되는 내용</div>
@@ -2343,7 +2470,7 @@ const ACT = {
         closeModal();
         const name = taskName(S);
         STORE.tasks = STORE.tasks.filter(t => t !== S); STORE.cur = null;
-        try { localStorage.setItem(CONFIG.STORAGE_KEY + "-tasks", JSON.stringify(STORE)); } catch(e){}
+        writeStore();
         popup({title:"삭제를 요청했어요", text:"작업과 관련 자료를 삭제하고 있어요…", busy:true});
         setTimeout(() => popup({title:"삭제가 완료됐어요", text:`“${name}” 작업을 삭제했어요. 이미 내려받은 파일은 기기에서 따로 관리해 주세요.`,
           onOk:() => { S = freshState(); go("start"); }}), 900);
@@ -2702,7 +2829,7 @@ function sessionCheck(reason){
   logEv("session_check"); renderLayer();
 }
 window.addEventListener("storage", e => {
-  if (e.key !== CONFIG.STORAGE_KEY + "-tasks" || ui.home || !STORE.tasks.includes(S)) return;
+  if (e.key !== storeKey() || ui.home || !STORE.tasks.includes(S)) return;
   let other; try { other = JSON.parse(e.newValue || "{}"); } catch(x) { return; }
   const t = (other.tasks || []).find(x => x.id === S.id);
   if (!t) sessionCheck("다른 창에서 이 작업이 삭제되었어요.");
@@ -2771,6 +2898,7 @@ document.addEventListener("change", e => {
   const a = e.target.dataset && e.target.dataset.actChange;
   if (a && CHANGE[a]) CHANGE[a](e.target);
   if (e.target.id === "fileIn") handleFile(e.target.files[0]);
+  if (e.target.id === "accFile") importBackup(e.target.files[0]);
 });
 document.addEventListener("keydown", e => {
   if (e.target.id === "ans" && e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendAnswer(false); }
