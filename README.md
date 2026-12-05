@@ -56,12 +56,6 @@ R&D 직무에 지원하는 대학원생을 위한 AI 서비스입니다.
 **Q. 논문이 없어도 쓸 수 있나요?**
 네. 연구 자료 단계에서 GitHub 저장소를 넣거나, 경험을 직접 입력할 수 있어요.
 
-**Q. 다른 기기에서 이어서 할 수 있나요?**
-네. **내 계정 → 백업 파일 내려받기**로 진행 상황을 파일 하나로 저장한 뒤, 다른 기기에서 **백업 파일 불러오기**를 하면 그대로 이어서 할 수 있어요.
-
-**Q. 한 기기를 여러 명이 쓰거나, 지원 분야별로 나누고 싶어요.**
-**내 계정 → 새 계정 만들기**로 계정을 여러 개 만들 수 있어요. 계정마다 지원 작업과 프로필이 따로 저장되고, 언제든 전환할 수 있어요.
-
 ---
 
 ## English
@@ -82,7 +76,7 @@ Have you ever done solid research but struggled to explain which competency in a
 | **5. Job matching** | For each competency in the posting, see your action, your measurable result and how strong the match is. You can ask for more questions on weak competencies. |
 | **6. Report** | Download a report with the matching table, points to improve and likely interview questions. |
 
-A full session usually takes 10–15 minutes. The interface is available in Korean and English (switch at the top right).
+The interface is available in Korean and English.
 
 ### Tips for better results
 
@@ -110,15 +104,7 @@ Sites that need a login (paid journals, DBpia, RISS, etc.) can't be read. Downlo
 **Can I use it without a paper?**
 Yes. In the research material step, you can add a GitHub repository or enter your experience directly.
 
-**Can I continue on another device?**
-Yes. In **My account**, download a backup file, then use **Load backup file** on the other device to continue where you left off.
-
-**Several people share one device, or I want to separate applications by field.**
-Create more accounts under **My account → Create a new account**. Each account keeps its own applications and profile, and you can switch anytime.
-
 ---
 
 **Team 팀선아** · AAA725 기업가정신과기술창업 (Fall 2026)  
 한선아 (team lead) · 김규빈 · 안지형 · Burte Bayarsaikhan
-
-For developers: setup and deployment are described in [`mystory-deploy/README.md`](mystory-deploy/README.md).
